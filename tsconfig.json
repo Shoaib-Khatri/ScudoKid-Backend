@@ -1,0 +1,33 @@
+{
+    "compilerOptions": {
+        "target": "ES2022",
+        "module": "CommonJS",
+        "moduleResolution": "node",
+        "lib": [
+            "ES2022"
+        ],
+        "outDir": "./dist",
+        "rootDir": "./",
+        "strict": true,
+        "esModuleInterop": true,
+        "skipLibCheck": true,
+        "forceConsistentCasingInFileNames": true,
+        "resolveJsonModule": true,
+        "typeRoots": [
+            "./node_modules/@types",
+            "./interfaces"
+        ]
+    },
+    "include": [
+        "src/**/*",
+        "middlewares/**/*",
+        "interfaces/**/*",
+        "config/**/*",
+        "models/**/*"
+    ],
+    "exclude": [
+        "node_modules",
+        "dist",
+        "uploads"
+    ]
+}
