@@ -1,10 +1,6 @@
 {
     "watch": [
         "src",
-        "middlewares",
-        "interfaces",
-        "config",
-        "models",
         ".env"
     ],
     "ext": "ts,json",

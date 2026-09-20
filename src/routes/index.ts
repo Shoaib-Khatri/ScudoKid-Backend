@@ -1,13 +1,15 @@
-import { Router } from 'express';
-import exampleRoutes from '../modules/example/example.routes';
-import authRoutes from '../modules/auth/routes/auth.routes';
+import { Router } from "express";
+import authRoutes from "../modules/auth/auth.routes";
+import onboardingRoutes from "../modules/onboarding/onboarding.routes";
+import { validateRoute } from "../middleware/validate.middleware";
 
 const router = Router();
 
-// Central route middleware: har module ka route yahan mount hota hai,
-// isliye sab requests is router se guzarti hain (/api/...)
+// 1. Centralized Automatic Route Validation
+router.use(validateRoute);
 
-router.use('/example', exampleRoutes);
-router.use('/auth', authRoutes);
+// 2. Module Routes
+router.use("/auth", authRoutes);
+router.use("/onboarding", onboardingRoutes);
 
 export default router;
