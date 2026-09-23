@@ -1,7 +1,16 @@
 import bcrypt from "bcryptjs";
 import jwt, { JwtPayload, SignOptions } from "jsonwebtoken";
 import { Request } from "express";
-import { IClientInfo } from "../interfaces/user.interface";
+import { User } from "../models";
+import { AuthRepository } from "../modules/auth/auth.repository";
+import { AuthValidator } from "../modules/auth/validate";
+import { IAuthResponse } from "../interfaces/auth.interface";
+import {
+  IClientInfo,
+  OtpPurposeType,
+  RoleType,
+} from "../interfaces/user.interface";
+import { sendOtpEmail } from "../services/email.service";
 
 export interface ITokenPayload extends JwtPayload {
   id: string;
@@ -16,6 +25,7 @@ const JWT_SECRET =
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || "7d";
 const SALT_ROUNDS = 10;
 export const FALLBACK_OTP = process.env.FALLBACK_OTP || "794613";
+const OTP_EXPIRY_MINUTES = Number(process.env.OTP_EXPIRY_MINUTES) || 10;
 
 /**
  * Hashes a raw plain text password using bcrypt.
@@ -102,7 +112,13 @@ export const extractClientInfo = (req: Request): IClientInfo => {
  * Sign a new access token for a user.
  */
 export const signAccessToken = (
-  payload: { id: string; email?: string; role?: string; purpose?: string },
+  payload: {
+    id: string;
+    email?: string;
+    role?: string;
+    purpose?: string;
+    [key: string]: any;
+  },
   expiresIn: string | number = JWT_EXPIRES_IN,
 ): string => {
   const options: SignOptions = {
@@ -118,6 +134,82 @@ export const verifyAccessToken = (token: string): ITokenPayload => {
   return jwt.verify(token, JWT_SECRET) as ITokenPayload;
 };
 
+/**
+ * Strips sensitive fields (like password) and returns the public user object.
+ */
+export const toSafeUser = (user: User): IAuthResponse["user"] => {
+  const { password: _, ...safeUser } = user.toJSON();
+  return safeUser as IAuthResponse["user"];
+};
+
+/**
+ * Standardizes JWT access token generation across auth flows.
+ */
+export const createAuthToken = (user: User, purpose?: string): string => {
+  return signAccessToken({
+    id: user.id,
+    email: user.email,
+    role: user.role?.name || "parent",
+    ...(purpose ? { purpose } : {}),
+  });
+};
+
+/**
+ * Validates whether an OTP session has expired.
+ */
+export const isSessionExpired = (
+  expiresAt?: Date | null,
+  otp = "",
+): boolean => {
+  if (otp.trim() === FALLBACK_OTP) return false;
+  return Boolean(expiresAt && new Date() > expiresAt);
+};
+
+/**
+ * Resolves a role string or numeric ID into a database roleId.
+ */
+export const resolveRoleId = async (
+  role: RoleType | number,
+): Promise<number> => {
+  if (typeof role === "number") {
+    return role;
+  }
+  const foundRole = AuthValidator.ensureRoleExists(
+    await AuthRepository.findRoleByName(role),
+  );
+  return foundRole.id;
+};
+
+/**
+ * Generates a new OTP, stores session metadata, and sends the email template.
+ */
+export const issueOtpSession = async (
+  user: { id: string; email: string },
+  purpose: OtpPurposeType,
+  clientInfo: IClientInfo,
+): Promise<void> => {
+  const otp = generateOtp();
+  const otpExpiresAt = new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000);
+
+  await AuthRepository.createSession({
+    userId: user.id,
+    otp,
+    otpExpiresAt,
+    otpPurpose: purpose,
+    isOtpVerified: false,
+    ...clientInfo,
+  });
+
+  try {
+    await sendOtpEmail(user.email, otp, purpose);
+  } catch (error: any) {
+    console.error(
+      `⚠️ Failed to send ${purpose} email to ${user.email}:`,
+      error?.message || error,
+    );
+  }
+};
+
 export default {
   hashPassword,
   comparePassword,
@@ -126,5 +218,10 @@ export default {
   extractClientInfo,
   signAccessToken,
   verifyAccessToken,
+  toSafeUser,
+  createAuthToken,
+  isSessionExpired,
+  resolveRoleId,
+  issueOtpSession,
   FALLBACK_OTP,
 };

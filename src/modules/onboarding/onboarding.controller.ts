@@ -59,3 +59,40 @@ export const getStatus = asyncHandler(
     res.locals.message = result.message;
   },
 );
+
+// Step 3: Get child pairing details, active 6-character code & QR code
+export const getChildDevice = asyncHandler(
+  async (req: Request, res: Response): Promise<void> => {
+    const parentId = (req as any).user?.id;
+    const { childId } = req.params;
+
+    const result = await OnboardingService.getChildPairingDetails(
+      parentId,
+      childId,
+    );
+
+    res.locals.data = result;
+    res.locals.message = result.isLinked
+      ? "Child device is already linked."
+      : "Child pairing code and QR code retrieved successfully.";
+    res.statusCode = 200;
+  },
+);
+
+// Step 3: Regenerate fresh 6-character pairing code & QR code (10 min expiry)
+export const regenerateChildCode = asyncHandler(
+  async (req: Request, res: Response): Promise<void> => {
+    const parentId = (req as any).user?.id;
+    const { childId } = req.params;
+
+    const result = await OnboardingService.regenerateChildPairingCode(
+      parentId,
+      childId,
+    );
+
+    res.locals.data = result;
+    res.locals.message =
+      "Child pairing code and QR code regenerated successfully (valid for 10 minutes).";
+    res.statusCode = 200;
+  },
+);

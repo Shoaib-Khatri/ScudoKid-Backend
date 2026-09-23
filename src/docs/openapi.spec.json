@@ -1,0 +1,1737 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ScudoKid Backend API",
+    "version": "1.0.0",
+    "description": "**ScudoKid** is a parental supervision and child monitoring backend platform built with Node.js, Express, TypeScript, Sequelize, and PostgreSQL.\n\n### Key Features\n- **Centralized Validation**: Global Joi middleware automatically enforces route validation before controllers execute.\n- **Two-Step Onboarding**: Parent profile completion followed by child profile setup with relational persistence.\n- **Robust Authentication**: Multi-session tracking, 6-digit OTP verification with email dispatch, and secure bcrypt password hashing.\n- **Standardized Responses**: Predictable JSON envelopes with `meta` and `data` blocks.",
+    "contact": {
+      "name": "ScudoKid Engineering Team",
+      "email": "support@scudokid.com"
+    }
+  },
+  "servers": [
+    {
+      "url": "http://localhost:5000",
+      "description": "Local Development Server"
+    },
+    {
+      "url": "http://192.168.0.105:5000",
+      "description": "Local Network (LAN) Development Server"
+    }
+  ],
+  "tags": [
+    {
+      "name": "System",
+      "description": "Platform health check and diagnostic endpoints"
+    },
+    {
+      "name": "Authentication",
+      "description": "Registration, OTP verification, credential login, and password management"
+    },
+    {
+      "name": "Onboarding",
+      "description": "Parent, child, and device linking onboarding pipeline"
+    },
+    {
+      "name": "Device Pairing",
+      "description": "Child device linking via 6-character code & QR code (valid 10 min) with real-time Socket.IO notifications"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Standard JWT Bearer token obtained via `/api/v1/auth/verify-otp` or `/api/v1/auth/login`."
+      }
+    },
+    "schemas": {
+      "Meta": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "integer",
+            "example": 200
+          },
+          "message": {
+            "type": "string",
+            "example": "success"
+          }
+        },
+        "required": [
+          "status",
+          "message"
+        ]
+      },
+      "ErrorMeta": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "integer",
+            "example": 400
+          },
+          "message": {
+            "type": "string",
+            "example": "Validation error"
+          }
+        },
+        "required": [
+          "status",
+          "message"
+        ]
+      },
+      "ValidationErrorItem": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "example": "Password must be at least 6 characters"
+          },
+          "path": {
+            "type": "string",
+            "example": "password"
+          },
+          "type": {
+            "type": "string",
+            "example": "string.min"
+          }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/ErrorMeta"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "example": "BoomError"
+              },
+              "errors": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ValidationErrorItem"
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "meta",
+          "error"
+        ]
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "b18117a4-8c07-4912-82ed-cbbc1c095fec"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "example": "John Doe"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "parent@example.com"
+          },
+          "roleId": {
+            "type": "integer",
+            "example": 1,
+            "description": "1: parent, 2: child, 3: admin"
+          },
+          "isVerified": {
+            "type": "boolean",
+            "example": true
+          },
+          "onboardingStep": {
+            "type": "integer",
+            "example": 2,
+            "description": "Current onboarding step index (1: Parent, 2: Child, 3: Completed)"
+          },
+          "isOnboarded": {
+            "type": "boolean",
+            "example": false
+          },
+          "phoneNo": {
+            "type": "string",
+            "nullable": true,
+            "example": "+12345678901"
+          },
+          "country": {
+            "type": "string",
+            "nullable": true,
+            "example": "United States"
+          },
+          "city": {
+            "type": "string",
+            "nullable": true,
+            "example": "New York"
+          },
+          "relationship": {
+            "type": "string",
+            "nullable": true,
+            "example": "father"
+          },
+          "image": {
+            "type": "string",
+            "nullable": true,
+            "example": "/uploads/parent-avatar.png"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-09-22T18:33:01.276Z"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-09-22T18:33:13.000Z"
+          }
+        }
+      },
+      "Child": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "9e052a11-d682-4cb0-b36d-9ab48cbb4789"
+          },
+          "parentId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "b18117a4-8c07-4912-82ed-cbbc1c095fec"
+          },
+          "name": {
+            "type": "string",
+            "example": "Alex Doe"
+          },
+          "dob": {
+            "type": "string",
+            "format": "date",
+            "example": "2015-06-15"
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "male",
+              "female",
+              "other"
+            ],
+            "example": "male"
+          },
+          "phoneNo": {
+            "type": "string",
+            "nullable": true,
+            "example": "+12345678902"
+          },
+          "image": {
+            "type": "string",
+            "nullable": true,
+            "example": "/uploads/child-avatar.png"
+          },
+          "isLinked": {
+            "type": "boolean",
+            "example": false,
+            "description": "Whether the child's device hardware has been paired"
+          },
+          "linkedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": "2026-09-22T20:23:59.244Z"
+          },
+          "deviceInfo": {
+            "type": "object",
+            "nullable": true,
+            "example": {
+              "deviceName": "Shoaib's Galaxy S21",
+              "model": "SM-G991B",
+              "os": "Android 14"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-09-22T18:33:13.847Z"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-09-22T18:33:13.847Z"
+          }
+        }
+      },
+      "PairingDetails": {
+        "type": "object",
+        "properties": {
+          "childId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "9e052a11-d682-4cb0-b36d-9ab48cbb4789"
+          },
+          "childName": {
+            "type": "string",
+            "example": "Shoaib"
+          },
+          "isLinked": {
+            "type": "boolean",
+            "example": false
+          },
+          "code": {
+            "type": "string",
+            "nullable": true,
+            "example": "2F9K4M",
+            "description": "6-character random uppercase alphanumeric pairing code"
+          },
+          "qrCode": {
+            "type": "string",
+            "nullable": true,
+            "example": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA...",
+            "description": "High-resolution Base64 PNG data URL ready to render in <img src=... />"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": "2026-09-22T21:45:00.000Z"
+          },
+          "expiresInSeconds": {
+            "type": "integer",
+            "nullable": true,
+            "example": 600,
+            "description": "Seconds until code expires (10 minutes max)"
+          },
+          "linkedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": null
+          },
+          "deviceInfo": {
+            "type": "object",
+            "nullable": true
+          }
+        }
+      },
+      "PairingInitiateRequest": {
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "2F9K4M",
+            "description": "6-character pairing code entered by child or scanned via QR"
+          },
+          "deviceInfo": {
+            "type": "object",
+            "properties": {
+              "deviceName": {
+                "type": "string",
+                "example": "Shoaib's Galaxy S21"
+              },
+              "os": {
+                "type": "string",
+                "example": "Android 14"
+              }
+            }
+          }
+        }
+      },
+      "PairingConfirmRequest": {
+        "type": "object",
+        "required": [
+          "code",
+          "pairingToken"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "2F9K4M",
+            "description": "6-character pairing code"
+          },
+          "pairingToken": {
+            "type": "string",
+            "description": "Short-lived pairing-session token returned by `/api/v1/pairing/initiate`.",
+            "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+          },
+          "deviceInfo": {
+            "type": "object",
+            "properties": {
+              "deviceName": {
+                "type": "string",
+                "example": "Shoaib's Galaxy S21"
+              },
+              "model": {
+                "type": "string",
+                "example": "SM-G991B"
+              },
+              "os": {
+                "type": "string",
+                "example": "Android 14"
+              },
+              "deviceId": {
+                "type": "string",
+                "example": "hardware-unique-device-id-9999"
+              },
+              "fcmToken": {
+                "type": "string",
+                "example": "fcm_push_token_sample..."
+              }
+            }
+          }
+        }
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "password",
+          "role"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "parent@example.com"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "minLength": 6,
+            "maxLength": 128,
+            "example": "SecurePass123!"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "parent",
+              "child",
+              "admin"
+            ],
+            "example": "parent"
+          }
+        }
+      },
+      "VerifyOtpRequest": {
+        "type": "object",
+        "required": [
+          "userId",
+          "otp"
+        ],
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "b18117a4-8c07-4912-82ed-cbbc1c095fec"
+          },
+          "otp": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 10,
+            "example": "794613",
+            "description": "6-digit OTP code sent via email, or fallback code 794613 in dev"
+          }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "parent@example.com"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "example": "SecurePass123!"
+          }
+        }
+      },
+      "ForgotPasswordRequest": {
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "parent@example.com"
+          }
+        }
+      },
+      "SetNewPasswordRequest": {
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "type": "string",
+            "format": "password",
+            "minLength": 6,
+            "maxLength": 128,
+            "example": "BrandNewPassword123!"
+          }
+        }
+      },
+      "ChangePasswordRequest": {
+        "type": "object",
+        "required": [
+          "oldPassword",
+          "newPassword"
+        ],
+        "properties": {
+          "oldPassword": {
+            "type": "string",
+            "format": "password",
+            "example": "CurrentPassword123!"
+          },
+          "newPassword": {
+            "type": "string",
+            "format": "password",
+            "minLength": 6,
+            "maxLength": 128,
+            "example": "UpdatedPassword123!"
+          }
+        }
+      },
+      "Step1ParentRequest": {
+        "type": "object",
+        "required": [
+          "parentName",
+          "phoneNo",
+          "country",
+          "city",
+          "relationship"
+        ],
+        "properties": {
+          "parentName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100,
+            "example": "John Doe"
+          },
+          "phoneNo": {
+            "type": "string",
+            "example": "+12345678901",
+            "description": "E.164 or formatted phone number"
+          },
+          "country": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100,
+            "example": "United States"
+          },
+          "city": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100,
+            "example": "New York"
+          },
+          "relationship": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 50,
+            "example": "father",
+            "description": "e.g. father, mother, guardian"
+          },
+          "image": {
+            "type": "string",
+            "nullable": true,
+            "example": "/uploads/parent-avatar.png",
+            "description": "Optional image path or URL"
+          }
+        }
+      },
+      "Step2ChildRequest": {
+        "type": "object",
+        "required": [
+          "childName",
+          "dob",
+          "gender"
+        ],
+        "properties": {
+          "childName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100,
+            "example": "Alex Doe"
+          },
+          "dob": {
+            "type": "string",
+            "format": "date",
+            "example": "2015-06-15",
+            "description": "Date of birth in YYYY-MM-DD format (must not be future)"
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "male",
+              "female",
+              "other"
+            ],
+            "example": "male"
+          },
+          "phoneNo": {
+            "type": "string",
+            "nullable": true,
+            "example": "+12345678902",
+            "description": "Optional child phone number"
+          },
+          "image": {
+            "type": "string",
+            "nullable": true,
+            "example": "/uploads/child-avatar.png",
+            "description": "Optional child image URL"
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Platform Health Check",
+        "description": "Returns the platform identification and API version status.",
+        "responses": {
+          "200": {
+            "description": "Server is healthy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "server": {
+                          "type": "string",
+                          "example": "ScudoKid Backend API"
+                        },
+                        "version": {
+                          "type": "string",
+                          "example": "1.0.0"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Register New Account",
+        "description": "Creates an unverified user account, hashes the password, and triggers an email verification OTP session.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "User registered successfully; OTP code dispatched",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "userId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "example": "b18117a4-8c07-4912-82ed-cbbc1c095fec"
+                        },
+                        "email": {
+                          "type": "string",
+                          "format": "email",
+                          "example": "parent@example.com"
+                        },
+                        "role": {
+                          "type": "string",
+                          "example": "parent"
+                        },
+                        "message": {
+                          "type": "string",
+                          "example": "Registration successful. Please verify the OTP sent to your email."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (e.g. invalid email format, short password, missing role)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Email is already registered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/verify-otp": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Verify Email OTP",
+        "description": "Validates the 6-digit OTP code against the active session. On success, marks the account verified and issues a signed JWT Bearer access token.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyOtpRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OTP verified successfully; JWT access token returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "userId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "example": "b18117a4-8c07-4912-82ed-cbbc1c095fec"
+                        },
+                        "email": {
+                          "type": "string",
+                          "format": "email",
+                          "example": "parent@example.com"
+                        },
+                        "isVerified": {
+                          "type": "boolean",
+                          "example": true
+                        },
+                        "user": {
+                          "$ref": "#/components/schemas/User"
+                        },
+                        "token": {
+                          "type": "string",
+                          "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                        },
+                        "message": {
+                          "type": "string",
+                          "example": "OTP verified successfully"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or expired OTP code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "User or pending OTP session not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Account Login",
+        "description": "Authenticates credentials. If the user is unverified, generates a fresh OTP session and prompts verification. If verified, issues a JWT Bearer access token.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login successful (or verification required if unverified)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "userId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "example": "b18117a4-8c07-4912-82ed-cbbc1c095fec"
+                        },
+                        "email": {
+                          "type": "string",
+                          "format": "email",
+                          "example": "parent@example.com"
+                        },
+                        "isVerified": {
+                          "type": "boolean",
+                          "example": true
+                        },
+                        "user": {
+                          "$ref": "#/components/schemas/User"
+                        },
+                        "token": {
+                          "type": "string",
+                          "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                        },
+                        "message": {
+                          "type": "string",
+                          "example": "Login successful"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid email or password",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/forgot-password": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Forgot Password (Request Reset OTP)",
+        "description": "Initiates a password reset session and sends a 6-digit OTP code to the provided email address.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgotPasswordRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Password reset OTP dispatched to email",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "userId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "example": "b18117a4-8c07-4912-82ed-cbbc1c095fec"
+                        },
+                        "email": {
+                          "type": "string",
+                          "format": "email",
+                          "example": "parent@example.com"
+                        },
+                        "message": {
+                          "type": "string",
+                          "example": "Password reset OTP has been sent to your email."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No account found with this email address",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/set-new-password": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Set New Password (Reset Flow)",
+        "description": "Updates the account password after verifying a password reset OTP. Requires the Bearer JWT token issued during `verify-otp` with purpose `password_reset`.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetNewPasswordRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Password reset successfully; all active sessions invalidated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string",
+                          "example": "Password has been reset successfully. Please log in with your new password."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Reset OTP has not been verified yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/change-password": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Change Password (Authenticated User)",
+        "description": "Allows an authenticated user to change their password by validating their old password.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Password changed successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string",
+                          "example": "Password changed successfully"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Current password is incorrect or new password matches current password",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/onboarding/step-1": {
+      "post": {
+        "tags": [
+          "Onboarding"
+        ],
+        "summary": "Step 1: Save Parent Details",
+        "description": "Saves parent personal details (name, phone, country, city, relationship, optional image) directly into the `users` table and advances `onboardingStep` to 2.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Step1ParentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Parent profile details saved; ready for Step 2",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "step": {
+                          "type": "integer",
+                          "example": 1
+                        },
+                        "nextStep": {
+                          "type": "integer",
+                          "example": 2
+                        },
+                        "isOnboarded": {
+                          "type": "boolean",
+                          "example": false
+                        },
+                        "user": {
+                          "$ref": "#/components/schemas/User"
+                        },
+                        "message": {
+                          "type": "string",
+                          "example": "Parent details saved successfully. Please proceed to Step 2 (Child Details)."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (e.g. invalid phone number, missing required fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/onboarding/step-2": {
+      "post": {
+        "tags": [
+          "Onboarding"
+        ],
+        "summary": "Step 2: Add Child Profile",
+        "description": "Creates a new child record linked to the parent user in the `children` table. Marks `isOnboarded: true` and advances `onboardingStep` to 3.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Step2ChildRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Child profile created; onboarding completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "step": {
+                          "type": "integer",
+                          "example": 2
+                        },
+                        "nextStep": {
+                          "type": "integer",
+                          "example": 3
+                        },
+                        "isOnboarded": {
+                          "type": "boolean",
+                          "example": true
+                        },
+                        "child": {
+                          "$ref": "#/components/schemas/Child"
+                        },
+                        "message": {
+                          "type": "string",
+                          "example": "Child details saved successfully. Initial onboarding completed."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (e.g. date of birth in the future, missing Step 1)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/onboarding/status": {
+      "get": {
+        "tags": [
+          "Onboarding"
+        ],
+        "summary": "Get Onboarding Status",
+        "description": "Retrieves the user's current onboarding step, completion status, parent profile data, and registered children list.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current onboarding progress and child profiles",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "currentStep": {
+                          "type": "integer",
+                          "example": 3
+                        },
+                        "isOnboarded": {
+                          "type": "boolean",
+                          "example": true
+                        },
+                        "user": {
+                          "$ref": "#/components/schemas/User"
+                        },
+                        "children": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Child"
+                          }
+                        },
+                        "message": {
+                          "type": "string",
+                          "example": "Onboarding is complete."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/onboarding/child/{childId}/device": {
+      "get": {
+        "tags": [
+          "Onboarding",
+          "Device Pairing"
+        ],
+        "summary": "Step 3: Get Child Pairing Code & QR Code",
+        "description": "Retrieves child details, their active 6-character pairing code (e.g. `2F9K4M`), and high-resolution Base64 PNG QR code data URL (valid for 10 minutes). Reuses unexpired code or generates a fresh one automatically. If already linked, returns device information and isLinked=true.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "childId",
+            "in": "path",
+            "required": true,
+            "description": "Unique UUID of the child profile",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "9e052a11-d682-4cb0-b36d-9ab48cbb4789"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pairing code, QR code data URL, and validity details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/PairingDetails"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Child not found or does not belong to authenticated parent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/onboarding/child/{childId}/regenerate-code": {
+      "post": {
+        "tags": [
+          "Onboarding",
+          "Device Pairing"
+        ],
+        "summary": "Step 3: Regenerate Pairing Code & QR Code",
+        "description": "Explicitly generates a fresh 6-character pairing code and new QR code with a renewed 10-minute validity, invalidating any previous code.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "childId",
+            "in": "path",
+            "required": true,
+            "description": "Unique UUID of the child profile",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "9e052a11-d682-4cb0-b36d-9ab48cbb4789"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Fresh pairing code & QR code regenerated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/PairingDetails"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Child device is already linked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Child not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pairing/initiate": {
+      "post": {
+        "tags": [
+          "Device Pairing"
+        ],
+        "summary": "Initiate Device Pairing (Child App)",
+        "description": "Called when child mobile app scans QR code or inputs the 6-character pairing code. Validates code and immediately broadcasts real-time WebSocket event `child:pairing_started` to parent portal (room: `user:<parentId>`), causing parent screen to show a pairing/loading animation. Returns a short-lived pairing-session token that must be presented to `/api/v1/pairing/confirm`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PairingInitiateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Pairing code verified, parent notified via Socket.IO, pairing-session token issued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "valid": {
+                          "type": "boolean",
+                          "example": true
+                        },
+                        "childId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "childName": {
+                          "type": "string",
+                          "example": "Shoaib"
+                        },
+                        "pairingToken": {
+                          "type": "string",
+                          "description": "Short-lived (10 min) JWT bound to this child and code. Required by `/api/v1/pairing/confirm`.",
+                          "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                        },
+                        "expiresInSeconds": {
+                          "type": "integer",
+                          "example": 600
+                        },
+                        "message": {
+                          "type": "string",
+                          "example": "Pairing initiated with Shoaib. Code is valid."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Code expired or child already paired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Invalid pairing code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pairing/confirm": {
+      "post": {
+        "tags": [
+          "Device Pairing"
+        ],
+        "summary": "Confirm Device Pairing (Child App)",
+        "description": "Called by child app to complete pairing, using the pairing-session token obtained from `/api/v1/pairing/initiate`. Links device hardware info, clears pairing code, issues child JWT authorization token, and broadcasts real-time WebSocket event `child:pairing_success` to parent web portal.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PairingConfirmRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Device successfully paired to child profile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "success": {
+                          "type": "boolean",
+                          "example": true
+                        },
+                        "token": {
+                          "type": "string",
+                          "description": "Child device authentication JWT token",
+                          "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                        },
+                        "child": {
+                          "$ref": "#/components/schemas/Child"
+                        },
+                        "message": {
+                          "type": "string",
+                          "example": "Device successfully paired to Shoaib's profile."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Code expired or child already paired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Invalid pairing code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pairing/child/{childId}/unpair": {
+      "post": {
+        "tags": [
+          "Device Pairing"
+        ],
+        "summary": "Unpair Child Device (Parent)",
+        "description": "Unlinks a child's paired device. Resets `isLinked` to false and clears device metadata. Does not invalidate previously issued child JWTs; the child app re-checks `isLinked` on its next request.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "childId",
+            "in": "path",
+            "required": true,
+            "description": "Unique UUID of the child profile",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "9e052a11-d682-4cb0-b36d-9ab48cbb4789"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Child device unpaired successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "childId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "childName": {
+                          "type": "string",
+                          "example": "Shoaib"
+                        },
+                        "isLinked": {
+                          "type": "boolean",
+                          "example": false
+                        },
+                        "message": {
+                          "type": "string",
+                          "example": "Shoaib's device has been unpaired successfully."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Child's device is not currently paired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Child not found or does not belong to authenticated parent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

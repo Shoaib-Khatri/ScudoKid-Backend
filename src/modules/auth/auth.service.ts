@@ -9,279 +9,156 @@ import {
   IChangePasswordPayload,
   IAuthResponse,
 } from "../../interfaces/auth.interface";
-import {
-  IClientInfo,
-  RoleType,
-  OtpPurposeType,
-} from "../../interfaces/user.interface";
+import { IClientInfo } from "../../interfaces/user.interface";
 import {
   hashPassword,
   comparePassword,
-  generateOtp,
   isOtpValid,
-  signAccessToken,
-  FALLBACK_OTP,
+  toSafeUser,
+  createAuthToken,
+  isSessionExpired,
+  issueOtpSession,
+  resolveRoleId,
 } from "../../helpers/auth";
-import { sendOtpEmail } from "../../services/email.service";
 
-const OTP_EXPIRY_MINUTES = Number(process.env.OTP_EXPIRY_MINUTES) || 10;
+export const register = async (
+  payload: IRegisterPayload,
+  clientInfo: IClientInfo,
+): Promise<IAuthResponse> => {
+  AuthValidator.ensureUniqueEmail(await AuthRepository.findByEmail(payload.email));
+  const roleId = await resolveRoleId(payload.role);
+  const password = await hashPassword(payload.password);
+  const user = await AuthRepository.create({ email: payload.email, password, roleId });
 
-export class AuthService {
-  // =========================================================================
-  // 1. REGISTER
-  // =========================================================================
-  static async register(
-    payload: IRegisterPayload,
-    clientInfo: IClientInfo,
-  ): Promise<IAuthResponse> {
-    const existing = await AuthRepository.findByEmail(payload.email);
-    AuthValidator.ensureUniqueEmail(existing);
+  await issueOtpSession(user, "verification", clientInfo);
+  return {
+    userId: user.id,
+    email: user.email,
+    role: user.role?.name || "parent",
+    message: "Registration successful. Please verify the OTP sent to your email.",
+  };
+};
 
-    const roleId = await AuthService.resolveRoleId(payload.role);
-    const hashedPassword = await hashPassword(payload.password);
+export const verifyOtp = async (
+  payload: IVerifyOtpPayload,
+  _clientInfo?: IClientInfo,
+): Promise<IAuthResponse> => {
+  const user = AuthValidator.ensureUserExists(await AuthRepository.findById(payload.userId));
+  const session = AuthValidator.ensureOtpSessionExists(await AuthRepository.findLatestOtpSession(payload.userId));
 
-    const user = await AuthRepository.create({
-      email: payload.email,
-      password: hashedPassword,
-      roleId,
-    });
+  AuthValidator.ensureOtpMatches(isOtpValid(payload.otp, session.otp));
+  AuthValidator.ensureOtpNotExpired(isSessionExpired(session.otpExpiresAt, payload.otp));
 
-    await AuthService.issueOtpSession(user, "verification", clientInfo);
+  const token = createAuthToken(user, session.otpPurpose || "verification");
+  await AuthRepository.verifySession(session.id, token);
 
+  if (session.otpPurpose === "verification") {
+    await AuthRepository.markUserVerified(user.id);
+    user.isVerified = true;
+  }
+
+  return {
+    userId: user.id,
+    email: user.email,
+    isVerified: true,
+    user: toSafeUser(user),
+    token,
+    message: "OTP verified successfully",
+  };
+};
+
+export const login = async (
+  payload: ILoginPayload,
+  clientInfo: IClientInfo,
+): Promise<IAuthResponse> => {
+  const user = AuthValidator.ensureValidUserCredentials(await AuthRepository.findByEmail(payload.email));
+  AuthValidator.ensureValidCredentials(await comparePassword(payload.password, user.password));
+
+  if (!user.isVerified) {
+    await issueOtpSession(user, "verification", clientInfo);
     return {
       userId: user.id,
       email: user.email,
-      role: user.role?.name || "parent",
-      message:
-        "Registration successful. Please verify the OTP sent to your email.",
+      isVerified: false,
+      user: toSafeUser(user),
+      message: "Account not verified. A verification code has been sent to your email.",
     };
   }
 
-  // =========================================================================
-  // 2. VERIFY OTP
-  // =========================================================================
-  static async verifyOtp(
-    payload: IVerifyOtpPayload,
-    _clientInfo: IClientInfo,
-  ): Promise<IAuthResponse> {
-    const user = AuthValidator.ensureUserExists(
-      await AuthRepository.findById(payload.userId),
-    );
+  const token = createAuthToken(user);
+  await AuthRepository.createSession({
+    userId: user.id,
+    token,
+    isOtpVerified: true,
+    isActive: true,
+    lastActiveAt: new Date(),
+    ...clientInfo,
+  });
 
-    const session = AuthValidator.ensureOtpSessionExists(
-      await AuthRepository.findLatestOtpSession(payload.userId),
-    );
-    AuthValidator.ensureOtpMatches(isOtpValid(payload.otp, session.otp));
+  return {
+    userId: user.id,
+    email: user.email,
+    isVerified: true,
+    user: toSafeUser(user),
+    token,
+    message: "Login successful",
+  };
+};
 
-    const isFallback = payload.otp.trim() === FALLBACK_OTP;
-    const isExpired =
-      !isFallback &&
-      Boolean(session.otpExpiresAt && new Date() > session.otpExpiresAt);
-    AuthValidator.ensureOtpNotExpired(isExpired);
+export const forgotPassword = async (
+  payload: IForgotPasswordPayload,
+  clientInfo: IClientInfo,
+): Promise<IAuthResponse> => {
+  const user = AuthValidator.ensureUserExists(
+    await AuthRepository.findByEmail(payload.email),
+    "No account found with this email address",
+  );
+  await issueOtpSession(user, "password_reset", clientInfo);
+  return {
+    userId: user.id,
+    email: user.email,
+    message: "Password reset OTP has been sent to your email.",
+  };
+};
 
-    const token = signAccessToken({
-      id: user.id,
-      email: user.email,
-      role: user.role?.name || "parent",
-      purpose: session.otpPurpose || "verification",
-    });
+export const setNewPassword = async (
+  payload: ISetNewPasswordPayload,
+  userId: string,
+): Promise<IAuthResponse> => {
+  const validUserId = AuthValidator.ensureAuthToken(userId);
+  AuthValidator.ensureUserExists(await AuthRepository.findById(validUserId));
+  const session = await AuthRepository.findLatestOtpSession(validUserId, "password_reset");
+  AuthValidator.ensureResetOtpVerified(Boolean(session?.isOtpVerified));
 
-    await AuthRepository.verifySession(session.id, token);
+  await AuthRepository.updatePassword(validUserId, await hashPassword(payload.password));
+  await AuthRepository.invalidateAllSessions(validUserId);
+  return { message: "Password has been reset successfully. Please log in with your new password." };
+};
 
-    if (session.otpPurpose === "verification") {
-      await AuthRepository.markUserVerified(user.id);
-      user.isVerified = true;
-    }
+export const changePassword = async (
+  userId: string,
+  payload: IChangePasswordPayload,
+): Promise<IAuthResponse> => {
+  const user = AuthValidator.ensureUserExists(await AuthRepository.findById(userId));
+  AuthValidator.ensureCurrentPasswordMatches(await comparePassword(payload.oldPassword, user.password));
+  AuthValidator.ensureNewPasswordDifferent(payload.oldPassword, payload.newPassword);
 
-    const { password: _, ...safeUser } = user.toJSON();
+  await AuthRepository.updatePassword(userId, await hashPassword(payload.newPassword));
+  return { message: "Password changed successfully" };
+};
 
-    return {
-      userId: user.id,
-      email: user.email,
-      isVerified: true,
-      user: safeUser as IAuthResponse["user"],
-      token,
-      message: "OTP verified successfully",
-    };
-  }
-
-  // =========================================================================
-  // 3. LOGIN
-  // =========================================================================
-  static async login(
-    payload: ILoginPayload,
-    clientInfo: IClientInfo,
-  ): Promise<IAuthResponse> {
-    const user = AuthValidator.ensureValidUserCredentials(
-      await AuthRepository.findByEmail(payload.email),
-    );
-
-    const isValid = await comparePassword(payload.password, user.password);
-    AuthValidator.ensureValidCredentials(isValid);
-
-    const { password: _, ...safeUser } = user.toJSON();
-
-    // If unverified, issue a fresh OTP session and notify frontend
-    if (!user.isVerified) {
-      await AuthService.issueOtpSession(user, "verification", clientInfo);
-
-      return {
-        userId: user.id,
-        email: user.email,
-        isVerified: false,
-        user: safeUser as IAuthResponse["user"],
-        message:
-          "Account not verified. A verification code has been sent to your email.",
-      };
-    }
-
-    const token = signAccessToken({
-      id: user.id,
-      email: user.email,
-      role: user.role?.name || "parent",
-    });
-
-    await AuthRepository.createSession({
-      userId: user.id,
-      token,
-      isOtpVerified: true,
-      isActive: true,
-      lastActiveAt: new Date(),
-      ...clientInfo,
-    });
-
-    return {
-      userId: user.id,
-      email: user.email,
-      isVerified: true,
-      user: safeUser as IAuthResponse["user"],
-      token,
-      message: "Login successful",
-    };
-  }
-
-  // =========================================================================
-  // 4. FORGOT PASSWORD
-  // =========================================================================
-  static async forgotPassword(
-    payload: IForgotPasswordPayload,
-    clientInfo: IClientInfo,
-  ): Promise<IAuthResponse> {
-    const user = AuthValidator.ensureUserExists(
-      await AuthRepository.findByEmail(payload.email),
-      "No account found with this email address",
-    );
-
-    await AuthService.issueOtpSession(user, "password_reset", clientInfo);
-
-    return {
-      userId: user.id,
-      email: user.email,
-      message: "Password reset OTP has been sent to your email.",
-    };
-  }
-
-  // =========================================================================
-  // 5. SET NEW PASSWORD (Token-based)
-  // =========================================================================
-  static async setNewPassword(
-    payload: ISetNewPasswordPayload,
-    userId: string,
-  ): Promise<IAuthResponse> {
-    const validUserId = AuthValidator.ensureAuthToken(userId);
-
-    const user = AuthValidator.ensureUserExists(
-      await AuthRepository.findById(validUserId),
-    );
-
-    const resetSession = await AuthRepository.findLatestOtpSession(
-      validUserId,
-      "password_reset",
-    );
-    AuthValidator.ensureResetOtpVerified(Boolean(resetSession?.isOtpVerified));
-
-    const hashedPassword = await hashPassword(payload.password);
-    await AuthRepository.updatePassword(validUserId, hashedPassword);
-    await AuthRepository.invalidateAllSessions(validUserId);
-
-    return {
-      message:
-        "Password has been reset successfully. Please log in with your new password.",
-    };
-  }
-
-  // =========================================================================
-  // 6. CHANGE PASSWORD (Authenticated)
-  // =========================================================================
-  static async changePassword(
-    userId: string,
-    payload: IChangePasswordPayload,
-  ): Promise<IAuthResponse> {
-    const user = AuthValidator.ensureUserExists(
-      await AuthRepository.findById(userId),
-    );
-
-    const isValid = await comparePassword(payload.oldPassword, user.password);
-    AuthValidator.ensureCurrentPasswordMatches(isValid);
-    AuthValidator.ensureNewPasswordDifferent(
-      payload.oldPassword,
-      payload.newPassword,
-    );
-
-    const hashedPassword = await hashPassword(payload.newPassword);
-    await AuthRepository.updatePassword(userId, hashedPassword);
-
-    return {
-      message: "Password changed successfully",
-    };
-  }
-
-  // =========================================================================
-  // PRIVATE HELPER METHODS
-  // =========================================================================
-
-  /**
-   * Resolves a role string or numeric ID into a database roleId.
-   */
-  private static async resolveRoleId(role: RoleType | number): Promise<number> {
-    if (typeof role === "number") {
-      return role;
-    }
-    const foundRole = AuthValidator.ensureRoleExists(
-      await AuthRepository.findRoleByName(role),
-    );
-    return foundRole.id;
-  }
-
-  /**
-   * Generates a new OTP, stores session metadata, and sends the email template.
-   */
-  private static async issueOtpSession(
-    user: { id: string; email: string },
-    purpose: OtpPurposeType,
-    clientInfo: IClientInfo,
-  ): Promise<void> {
-    const otp = generateOtp();
-    const otpExpiresAt = new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000);
-
-    await AuthRepository.createSession({
-      userId: user.id,
-      otp,
-      otpExpiresAt,
-      otpPurpose: purpose,
-      isOtpVerified: false,
-      ...clientInfo,
-    });
-
-    try {
-      await sendOtpEmail(user.email, otp, purpose);
-    } catch (error: any) {
-      console.error(
-        `⚠️ Failed to send ${purpose} email to ${user.email}:`,
-        error?.message || error,
-      );
-    }
-  }
-}
+export const AuthService = {
+  register,
+  verifyOtp,
+  login,
+  forgotPassword,
+  setNewPassword,
+  changePassword,
+  resolveRoleId,
+  issueOtpSession,
+  toSafeUser,
+  createAuthToken,
+  isSessionExpired,
+};
 
 export default AuthService;

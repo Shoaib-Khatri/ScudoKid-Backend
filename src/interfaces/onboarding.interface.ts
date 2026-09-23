@@ -10,13 +10,25 @@ export interface IChildAttributes {
   gender: "male" | "female" | "other" | string;
   phoneNo?: string | null;
   image?: string | null;
+  isLinked: boolean;
+  pairingCode?: string | null;
+  pairingCodeExpiresAt?: Date | null;
+  linkedAt?: Date | null;
+  deviceInfo?: Record<string, any> | null;
   createdAt?: Date;
   updatedAt?: Date;
 }
 
 export type IChildCreationAttributes = Optional<
   IChildAttributes,
-  "id" | "phoneNo" | "image"
+  | "id"
+  | "phoneNo"
+  | "image"
+  | "isLinked"
+  | "pairingCode"
+  | "pairingCodeExpiresAt"
+  | "linkedAt"
+  | "deviceInfo"
 >;
 
 // ==================== ONBOARDING PAYLOADS ====================
@@ -35,6 +47,46 @@ export interface IStep2ChildPayload {
   gender: "male" | "female" | "other" | string;
   phoneNo?: string | null;
   image?: string | null;
+}
+
+// ==================== DEVICE PAIRING TYPES ====================
+export interface IPairingCodeResponse {
+  childId: string;
+  childName: string;
+  isLinked: boolean;
+  code: string | null;
+  qrCode: string | null;
+  expiresAt: Date | string | null;
+  expiresInSeconds: number | null;
+  linkedAt?: Date | string | null;
+  deviceInfo?: Record<string, any> | null;
+}
+
+export interface IPairingInitiatePayload {
+  code: string;
+  deviceInfo?: Record<string, any>;
+}
+
+export interface IPairingInitiateResponse {
+  valid: boolean;
+  childId: string;
+  childName: string;
+  pairingToken: string;
+  expiresInSeconds: number;
+  message: string;
+}
+
+export interface IPairingConfirmPayload {
+  code: string;
+  pairingToken: string;
+  deviceInfo?: {
+    deviceName?: string;
+    model?: string;
+    os?: string;
+    deviceId?: string;
+    fcmToken?: string;
+    [key: string]: any;
+  };
 }
 
 // ==================== ONBOARDING RESPONSES ====================

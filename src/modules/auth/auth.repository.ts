@@ -4,87 +4,135 @@ import {
   RoleType,
 } from "../../interfaces/user.interface";
 
-export class AuthRepository {
-  static async findByEmail(email: string): Promise<User | null> {
-    return User.findOne({
-      where: { email },
-      include: [{ model: Role, as: "role" }],
-    });
+/**
+ * Finds a user by their email address, including role.
+ */
+export const findUserByEmail = async (
+  email: string,
+): Promise<User | null> => {
+  return (await User.findOne({
+    where: { email },
+    include: [{ model: Role, as: "role" }],
+  })) as User | null;
+};
+
+/**
+ * Finds a user by their ID, including role.
+ */
+export const findUserById = async (id: string): Promise<User | null> => {
+  return (await User.findByPk(id, {
+    include: [{ model: Role, as: "role" }],
+  })) as User | null;
+};
+
+/**
+ * Finds a role by its name.
+ */
+export const findRoleByName = async (
+  name: RoleType | string,
+): Promise<Role | null> => {
+  return (await Role.findOne({ where: { name } })) as Role | null;
+};
+
+/**
+ * Creates a new user record.
+ */
+export const createRegisteredUser = async (data: {
+  email: string;
+  password: string;
+  roleId?: number;
+}): Promise<User> => {
+  return (await User.create(data as any)) as User;
+};
+
+/**
+ * Updates a user's password hash.
+ */
+export const updateUserPassword = async (
+  userId: string,
+  passwordHash: string,
+): Promise<void> => {
+  await User.update({ password: passwordHash }, { where: { id: userId } });
+};
+
+/**
+ * Marks a user's email as verified.
+ */
+export const markUserVerified = async (userId: string): Promise<void> => {
+  await User.update({ isVerified: true }, { where: { id: userId } });
+};
+
+// --- Session Management ---
+
+/**
+ * Creates a new user session record.
+ */
+export const createUserSession = async (
+  data: IUserSessionCreationAttributes,
+): Promise<UserSession> => {
+  return (await UserSession.create(data)) as UserSession;
+};
+
+/**
+ * Finds the latest active OTP session for a user.
+ */
+export const findLatestOtpSession = async (
+  userId: string,
+  purpose?: string,
+): Promise<UserSession | null> => {
+  const whereClause: Record<string, any> = {
+    userId,
+    isActive: true,
+  };
+  if (purpose) {
+    whereClause.otpPurpose = purpose;
   }
 
-  static async findById(id: string): Promise<User | null> {
-    return User.findByPk(id, {
-      include: [{ model: Role, as: "role" }],
-    });
+  return (await UserSession.findOne({
+    where: whereClause,
+    order: [["createdAt", "DESC"]],
+  })) as UserSession | null;
+};
+
+/**
+ * Verifies a session and optionally stores an access token.
+ */
+export const verifySession = async (
+  sessionId: string,
+  token?: string,
+): Promise<void> => {
+  const updateData: Record<string, any> = {
+    isOtpVerified: true,
+    lastActiveAt: new Date(),
+  };
+  if (token) {
+    updateData.token = token;
   }
+  await UserSession.update(updateData, { where: { id: sessionId } });
+};
 
-  static async findRoleByName(name: RoleType | string): Promise<Role | null> {
-    return Role.findOne({ where: { name } });
-  }
+/**
+ * Invalidates all active sessions for a user.
+ */
+export const invalidateAllSessions = async (userId: string): Promise<void> => {
+  await UserSession.update(
+    { isActive: false },
+    { where: { userId, isActive: true } },
+  );
+};
 
-  static async create(data: {
-    email: string;
-    password: string;
-    roleId?: number;
-  }): Promise<User> {
-    // If roleId is omitted, Sequelize's defaultValue: 1 in the model definition takes effect
-    return User.create(data as any);
-  }
-
-  static async updatePassword(
-    userId: string,
-    passwordHash: string,
-  ): Promise<void> {
-    await User.update({ password: passwordHash }, { where: { id: userId } });
-  }
-
-  static async markUserVerified(userId: string): Promise<void> {
-    await User.update({ isVerified: true }, { where: { id: userId } });
-  }
-
-  // --- Session Management ---
-
-  static async createSession(
-    data: IUserSessionCreationAttributes,
-  ): Promise<UserSession> {
-    return UserSession.create(data);
-  }
-
-  static async findLatestOtpSession(
-    userId: string,
-    purpose?: string,
-  ): Promise<UserSession | null> {
-    const whereClause: Record<string, any> = {
-      userId,
-      isActive: true,
-    };
-    if (purpose) {
-      whereClause.otpPurpose = purpose;
-    }
-
-    return UserSession.findOne({
-      where: whereClause,
-      order: [["createdAt", "DESC"]],
-    });
-  }
-
-  static async verifySession(sessionId: string, token?: string): Promise<void> {
-    const updateData: Record<string, any> = {
-      isOtpVerified: true,
-      lastActiveAt: new Date(),
-    };
-    if (token) {
-      updateData.token = token;
-    }
-    await UserSession.update(updateData, { where: { id: sessionId } });
-  }
-
-  static async invalidateAllSessions(userId: string): Promise<void> {
-    await UserSession.update(
-      { isActive: false },
-      { where: { userId, isActive: true } },
-    );
-  }
-}
+// Function-based repository object export
+export const AuthRepository = {
+  findByEmail: findUserByEmail,
+  findById: findUserById,
+  findRoleByName,
+  create: createRegisteredUser,
+  updatePassword: updateUserPassword,
+  markUserVerified,
+  createSession: createUserSession,
+  findLatestOtpSession,
+  verifySession,
+  invalidateAllSessions,
+};
 
 export default AuthRepository;

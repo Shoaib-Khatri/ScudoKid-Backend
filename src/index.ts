@@ -7,20 +7,28 @@ import { serveUploads } from "./middleware/upload.middleware";
 import { globalErrorHandler } from "./middleware/errorHandler.middleware";
 import { notFoundHandler } from "./middleware/notFound.middleware";
 import { asyncHandler } from "./helpers/asyncHandler";
+import docsRouter from "./docs";
 import appRoutes from "./routes";
 import { bootstrap } from "./services/bootstrap";
+import { httpLogger } from "./middleware/logger.middleware";
 
 const app: Application = express();
 const httpServer = createServer(app);
 const PORT = Number(process.env.PORT) || 5000;
 
-// 1. Apply Security, CORS, Helmet, and Body Parser Middlewares
+// 1. Pino HTTP Request Logger (assigns unique X-Request-ID and logs requests)
+app.use(httpLogger);
+
+// 2. Apply Security, CORS, Helmet, and Body Parser Middlewares
 applySecurityMiddlewares(app);
 
 // 2. Serve Static Upload Files Middleware
 app.use("/uploads", serveUploads);
 
-// 3. Health Check Route
+// 3. API Documentation (Scalar UI at /docs and raw spec at /openapi.json)
+app.use(docsRouter);
+
+// 4. Health Check Route
 app.get(
   "/",
   asyncHandler(async (_req: Request, res: Response): Promise<void> => {
