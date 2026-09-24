@@ -1,29 +1,34 @@
 import Boom from "@hapi/boom";
 import { OnboardingRepository } from "../onboarding/onboarding.repository";
-import {
-  isPairingCodeExpired,
-  hashPairingCode,
-} from "../../helpers/pairing";
+import { ChildInstance } from "../../models/Child";
+import { hashPairingCode } from "../../helpers/pairing";
+import { isExpired } from "../../helpers/time";
 import { emitToUser } from "../../socket";
+import { SOCKET_EVENTS } from "../../constant/socket";
 import { signAccessToken, verifyAccessToken } from "../../helpers/auth";
+import {
+  PAIRING_SESSION_TTL_SECONDS,
+  CHILD_DEVICE_TOKEN_TTL,
+  PAIRING_SESSION_PURPOSE,
+  CHILD_DEVICE_SESSION_PURPOSE,
+} from "../../constant/pairing";
 import {
   IPairingInitiatePayload,
   IPairingInitiateResponse,
   IPairingConfirmPayload,
-} from "../../interfaces/onboarding.interface";
-
-const PAIRING_SESSION_TTL_SECONDS = 600;
+  IPairingConfirmResponse,
+  IUnpairResponse,
+} from "../../interfaces/pairing.interface";
 
 /**
- * 1. Called when child app enters or scans pairing code.
- * Immediately notifies parent's connected web portal with "child:pairing_started" event so
- * the parent's portal displays a live loading spinner ("Pairing with Shoaib's device...").
- * Returns a short-lived pairing-session token that must be presented to `/confirm`.
+ * Normalizes a pairing code and resolves it to its (not-yet-linked, not-expired)
+ * child, or throws the appropriate Boom error. Shared by initiate and confirm,
+ * which both need this exact guard before doing their own next step.
  */
-export const initiatePairing = async (
-  payload: IPairingInitiatePayload,
-): Promise<IPairingInitiateResponse> => {
-  const cleanCode = (payload.code || "").trim().toUpperCase();
+const resolveCodeForPairing = async (
+  rawCode: string,
+): Promise<{ child: ChildInstance; cleanCode: string }> => {
+  const cleanCode = (rawCode || "").trim().toUpperCase();
   if (!cleanCode) {
     throw Boom.badRequest("Pairing code is required.");
   }
@@ -39,21 +44,65 @@ export const initiatePairing = async (
     throw Boom.badRequest("This child device is already paired and linked.");
   }
 
-  if (isPairingCodeExpired(child.pairingCodeExpiresAt)) {
+  if (isExpired(child.pairingCodeExpiresAt, true)) {
     throw Boom.badRequest(
       "This pairing code has expired. Please ask the parent to click 'Regenerate' for a fresh code.",
     );
   }
 
-  // Real-time broadcast to the parent's private socket room
-  emitToUser(child.parentId, "child:pairing_started", {
+  return { child, cleanCode };
+};
+
+const emitPairingStarted = (child: ChildInstance, deviceInfo?: Record<string, any>): void => {
+  emitToUser(child.parentId, SOCKET_EVENTS.PAIRING_STARTED, {
     childId: child.id,
     childName: child.name,
     status: "pairing",
-    deviceInfo: payload.deviceInfo || null,
+    deviceInfo: deviceInfo || null,
     timestamp: new Date().toISOString(),
     message: `Pairing in progress with ${child.name}'s device...`,
   });
+};
+
+const emitPairingSuccess = (
+  child: ChildInstance,
+  linkedAt: Date | null | undefined,
+  deviceInfo: Record<string, any>,
+): void => {
+  emitToUser(child.parentId, SOCKET_EVENTS.PAIRING_SUCCESS, {
+    childId: child.id,
+    childName: child.name,
+    status: "connected",
+    isLinked: true,
+    linkedAt: linkedAt || new Date(),
+    deviceInfo,
+    timestamp: new Date().toISOString(),
+    message: `${child.name}'s device has been linked successfully!`,
+  });
+};
+
+const emitDeviceUnpaired = (child: ChildInstance): void => {
+  emitToUser(child.parentId, SOCKET_EVENTS.DEVICE_UNPAIRED, {
+    childId: child.id,
+    childName: child.name,
+    isLinked: false,
+    timestamp: new Date().toISOString(),
+    message: `${child.name}'s device has been unpaired.`,
+  });
+};
+
+/**
+ * 1. Called when child app enters or scans pairing code.
+ * Immediately notifies parent's connected web portal with a "pairing_started" event so
+ * the parent's portal displays a live loading spinner ("Pairing with Shoaib's device...").
+ * Returns a short-lived pairing-session token that must be presented to `/confirm`.
+ */
+export const initiatePairing = async (
+  payload: IPairingInitiatePayload,
+): Promise<IPairingInitiateResponse> => {
+  const { child, cleanCode } = await resolveCodeForPairing(payload.code);
+
+  emitPairingStarted(child, payload.deviceInfo);
 
   // Short-lived, code-bound session token that /confirm must present
   const pairingToken = signAccessToken(
@@ -62,7 +111,7 @@ export const initiatePairing = async (
       childId: child.id,
       parentId: child.parentId,
       name: child.name,
-      purpose: "pairing_session",
+      purpose: PAIRING_SESSION_PURPOSE,
       codeHash: hashPairingCode(cleanCode),
     },
     `${PAIRING_SESSION_TTL_SECONDS}s`,
@@ -82,11 +131,7 @@ export const initiatePairing = async (
  * Validates that a pairing-session token is valid, belongs to the child matched by
  * the supplied code, and is bound to the exact same code.
  */
-const verifyPairingToken = (
-  pairingToken: string,
-  childId: string,
-  cleanCode: string,
-): void => {
+const verifyPairingToken = (pairingToken: string, childId: string, cleanCode: string): void => {
   if (!pairingToken) {
     throw Boom.unauthorized("Pairing session token is required.");
   }
@@ -98,101 +143,56 @@ const verifyPairingToken = (
     throw Boom.unauthorized("Invalid or expired pairing session token.");
   }
 
-  if (decoded.purpose !== "pairing_session") {
+  if (decoded.purpose !== PAIRING_SESSION_PURPOSE) {
     throw Boom.unauthorized("Invalid pairing session token purpose.");
   }
 
   if (decoded.childId !== childId) {
-    throw Boom.unauthorized(
-      "Pairing session token does not match the pairing code.",
-    );
+    throw Boom.unauthorized("Pairing session token does not match the pairing code.");
   }
 
   if (!decoded.codeHash || decoded.codeHash !== hashPairingCode(cleanCode)) {
-    throw Boom.unauthorized(
-      "Pairing session token does not match the pairing code.",
-    );
+    throw Boom.unauthorized("Pairing session token does not match the pairing code.");
   }
 };
 
-/**
- * 2. Called to finalize device pairing and store device metadata.
- * Marks child as linked, clears consumed pairing code, and emits "child:pairing_success"
- * to the parent's web portal to transition the UI to "Linked ✅".
- */
-export const confirmPairing = async (
-  payload: IPairingConfirmPayload,
-): Promise<{
-  success: boolean;
-  token: string;
-  child: {
-    id: string;
-    name: string;
-    parentId: string;
-    isLinked: boolean;
-    linkedAt?: Date | null;
-    deviceInfo?: Record<string, any> | null;
-  };
-  message: string;
-}> => {
-  const cleanCode = (payload.code || "").trim().toUpperCase();
-  if (!cleanCode) {
-    throw Boom.badRequest("Pairing code is required.");
-  }
-
-  const child = await OnboardingRepository.findChildByPairingCode(cleanCode);
-  if (!child) {
-    throw Boom.notFound(
-      "Invalid pairing code. Please verify the code or ask the parent to generate a new one.",
-    );
-  }
-
-  // Binding: only a device that called /initiate (and received a pairing-session
-  // token bound to this exact code/child) may finalize.
-  verifyPairingToken(payload.pairingToken, child.id, cleanCode);
-
-  if (child.isLinked) {
-    throw Boom.badRequest("This child device is already paired and linked.");
-  }
-
-  if (isPairingCodeExpired(child.pairingCodeExpiresAt)) {
-    throw Boom.badRequest(
-      "This pairing code has expired. Please ask the parent to click 'Regenerate' for a fresh code.",
-    );
-  }
-
-  const deviceInfo = payload.deviceInfo || {};
-
-  // 1. Mark child linked in database and clear code
-  const updatedChild = await OnboardingRepository.linkChildDevice(
-    child.id,
-    deviceInfo,
-  );
-
-  // 2. Issue child authentication JWT token for child app
-  const token = signAccessToken(
+const signChildDeviceToken = (child: ChildInstance): string =>
+  signAccessToken(
     {
       id: child.id,
       childId: child.id,
       parentId: child.parentId,
       name: child.name,
       role: "child",
-      purpose: "child_device_session",
+      purpose: CHILD_DEVICE_SESSION_PURPOSE,
     },
-    "365d",
+    CHILD_DEVICE_TOKEN_TTL,
   );
 
+/**
+ * 2. Called to finalize device pairing and store device metadata.
+ * Marks child as linked, clears consumed pairing code, and emits "pairing_success"
+ * to the parent's web portal to transition the UI to "Linked ✅".
+ */
+export const confirmPairing = async (
+  payload: IPairingConfirmPayload,
+): Promise<IPairingConfirmResponse> => {
+  const { child, cleanCode } = await resolveCodeForPairing(payload.code);
+
+  // Binding: only a device that called /initiate (and received a pairing-session
+  // token bound to this exact code/child) may finalize.
+  verifyPairingToken(payload.pairingToken, child.id, cleanCode);
+
+  const deviceInfo = payload.deviceInfo || {};
+
+  // 1. Mark child linked in database and clear code
+  const updatedChild = await OnboardingRepository.linkChildDevice(child.id, deviceInfo);
+
+  // 2. Issue child authentication JWT token for child app
+  const token = signChildDeviceToken(child);
+
   // 3. Emit real-time success event to parent web portal
-  emitToUser(child.parentId, "child:pairing_success", {
-    childId: child.id,
-    childName: child.name,
-    status: "connected",
-    isLinked: true,
-    linkedAt: updatedChild?.linkedAt || new Date(),
-    deviceInfo,
-    timestamp: new Date().toISOString(),
-    message: `${child.name}'s device has been linked successfully!`,
-  });
+  emitPairingSuccess(child, updatedChild?.linkedAt, deviceInfo);
 
   return {
     success: true,
@@ -214,24 +214,8 @@ export const confirmPairing = async (
  * Does NOT invalidate previously issued child JWTs (stateless by design);
  * the child app re-checks `isLinked` on its next request.
  */
-export const unpairChild = async (
-  parentId: string,
-  childId: string,
-): Promise<{
-  childId: string;
-  childName: string;
-  isLinked: boolean;
-  message: string;
-}> => {
-  const child = await OnboardingRepository.findChildByIdAndParent(
-    childId,
-    parentId,
-  );
-  if (!child) {
-    throw Boom.notFound(
-      "Child not found or does not belong to the authenticated parent.",
-    );
-  }
+export const unpairChild = async (parentId: string, childId: string): Promise<IUnpairResponse> => {
+  const child = await OnboardingRepository.findChildForParentOrThrow(childId, parentId);
 
   if (!child.isLinked) {
     throw Boom.badRequest("This child's device is not currently paired.");
@@ -239,13 +223,7 @@ export const unpairChild = async (
 
   await OnboardingRepository.unlinkChildDevice(child.id);
 
-  emitToUser(child.parentId, "child:device_unpaired", {
-    childId: child.id,
-    childName: child.name,
-    isLinked: false,
-    timestamp: new Date().toISOString(),
-    message: `${child.name}'s device has been unpaired.`,
-  });
+  emitDeviceUnpaired(child);
 
   return {
     childId: child.id,
@@ -260,5 +238,3 @@ export const PairingService = {
   confirmPairing,
   unpairChild,
 };
-
-export default PairingService;

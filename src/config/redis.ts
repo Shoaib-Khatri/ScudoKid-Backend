@@ -1,4 +1,5 @@
 import { createClient } from "redis";
+import { logger } from "./logger";
 
 const MAX_RECONNECT_ATTEMPTS = 5;
 
@@ -16,7 +17,7 @@ export const redisClient = createClient({
 });
 
 redisClient.on("error", (error: Error) => {
-  console.error("❌ Redis Client Error:", error.message);
+  logger.error({ err: error }, "Redis client error");
 });
 
 /**
@@ -25,7 +26,7 @@ redisClient.on("error", (error: Error) => {
  */
 export const connectRedis = async (): Promise<void> => {
   await redisClient.connect();
-  console.log("✅ Redis connected successfully");
+  logger.info("Redis connected successfully");
 };
 
 export default redisClient;

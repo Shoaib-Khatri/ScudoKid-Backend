@@ -1,8 +1,7 @@
 import { randomUUID } from "node:crypto";
 import pino, { Logger } from "pino";
 import pinoHttp, { HttpLogger } from "pino-http";
-
-const isDev = process.env.NODE_ENV !== "production";
+import { isDev } from "./env";
 
 export const logger: Logger = pino({
   level: process.env.LOG_LEVEL || (isDev ? "debug" : "info"),
@@ -35,8 +34,7 @@ export const httpLogger: HttpLogger = pinoHttp({
     }),
   },
   genReqId: (req, res) => {
-    const existing =
-      req.headers["x-request-id"] || req.headers["x-correlation-id"];
+    const existing = req.headers["x-request-id"] || req.headers["x-correlation-id"];
     const id =
       (typeof existing === "string"
         ? existing

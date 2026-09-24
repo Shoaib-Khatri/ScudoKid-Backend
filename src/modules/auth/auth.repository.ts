@@ -1,15 +1,11 @@
 import { User, Role, UserSession } from "../../models";
-import {
-  IUserSessionCreationAttributes,
-  RoleType,
-} from "../../interfaces/user.interface";
+import { IUserSessionCreationAttributes, RoleType } from "../../interfaces/user.interface";
+import { findUserWithRoleById } from "../../repositories/user.repository";
 
 /**
  * Finds a user by their email address, including role.
  */
-export const findUserByEmail = async (
-  email: string,
-): Promise<User | null> => {
+export const findUserByEmail = async (email: string): Promise<User | null> => {
   return (await User.findOne({
     where: { email },
     include: [{ model: Role, as: "role" }],
@@ -17,20 +13,9 @@ export const findUserByEmail = async (
 };
 
 /**
- * Finds a user by their ID, including role.
- */
-export const findUserById = async (id: string): Promise<User | null> => {
-  return (await User.findByPk(id, {
-    include: [{ model: Role, as: "role" }],
-  })) as User | null;
-};
-
-/**
  * Finds a role by its name.
  */
-export const findRoleByName = async (
-  name: RoleType | string,
-): Promise<Role | null> => {
+export const findRoleByName = async (name: RoleType | string): Promise<Role | null> => {
   return (await Role.findOne({ where: { name } })) as Role | null;
 };
 
@@ -48,10 +33,7 @@ export const createRegisteredUser = async (data: {
 /**
  * Updates a user's password hash.
  */
-export const updateUserPassword = async (
-  userId: string,
-  passwordHash: string,
-): Promise<void> => {
+export const updateUserPassword = async (userId: string, passwordHash: string): Promise<void> => {
   await User.update({ password: passwordHash }, { where: { id: userId } });
 };
 
@@ -97,10 +79,7 @@ export const findLatestOtpSession = async (
 /**
  * Verifies a session and optionally stores an access token.
  */
-export const verifySession = async (
-  sessionId: string,
-  token?: string,
-): Promise<void> => {
+export const verifySession = async (sessionId: string, token?: string): Promise<void> => {
   const updateData: Record<string, any> = {
     isOtpVerified: true,
     lastActiveAt: new Date(),
@@ -115,16 +94,13 @@ export const verifySession = async (
  * Invalidates all active sessions for a user.
  */
 export const invalidateAllSessions = async (userId: string): Promise<void> => {
-  await UserSession.update(
-    { isActive: false },
-    { where: { userId, isActive: true } },
-  );
+  await UserSession.update({ isActive: false }, { where: { userId, isActive: true } });
 };
 
 // Function-based repository object export
 export const AuthRepository = {
   findByEmail: findUserByEmail,
-  findById: findUserById,
+  findById: findUserWithRoleById,
   findRoleByName,
   create: createRegisteredUser,
   updatePassword: updateUserPassword,
@@ -134,5 +110,3 @@ export const AuthRepository = {
   verifySession,
   invalidateAllSessions,
 };
-
-export default AuthRepository;

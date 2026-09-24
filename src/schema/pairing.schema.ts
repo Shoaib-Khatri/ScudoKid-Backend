@@ -1,20 +1,13 @@
 import Joi from "joi";
+import { pairingCodeField } from "./fields";
 
 export const initiatePairingSchema = Joi.object({
-  code: Joi.string().trim().length(6).required().messages({
-    "string.empty": "Pairing code cannot be empty",
-    "string.length": "Pairing code must be exactly 6 characters",
-    "any.required": "Pairing code is required",
-  }),
+  code: pairingCodeField(),
   deviceInfo: Joi.object().optional(),
 });
 
 export const confirmPairingSchema = Joi.object({
-  code: Joi.string().trim().length(6).required().messages({
-    "string.empty": "Pairing code cannot be empty",
-    "string.length": "Pairing code must be exactly 6 characters",
-    "any.required": "Pairing code is required",
-  }),
+  code: pairingCodeField(),
   pairingToken: Joi.string().required().messages({
     "string.empty": "Pairing session token cannot be empty",
     "any.required": "Pairing session token is required",

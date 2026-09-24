@@ -1,26 +1,11 @@
 import { randomInt, createHash } from "node:crypto";
 import QRCode from "qrcode";
+import { PAIRING_CHARSET, PAIRING_CODE_LENGTH } from "../constant/pairing";
 
 /**
- * 31 Unambiguous uppercase alphanumeric characters.
- * Excludes characters that look similar (0 vs O, 1 vs I vs L).
+ * Generates a cryptographically secure uppercase random pairing code.
  */
-const PAIRING_CHARSET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
-
-/**
- * Default pairing code validity: 10 minutes in milliseconds
- */
-export const PAIRING_CODE_TTL_MS = 10 * 60 * 1000;
-
-/**
- * Default pairing code validity in seconds
- */
-export const PAIRING_CODE_TTL_SECONDS = 600;
-
-/**
- * Generates a 6-character cryptographically secure uppercase random pairing code.
- */
-export const generatePairingCode = (length = 6): string => {
+export const generatePairingCode = (length = PAIRING_CODE_LENGTH): string => {
   let result = "";
   const charsetLength = PAIRING_CHARSET.length;
   for (let i = 0; i < length; i++) {
@@ -35,8 +20,7 @@ export const generatePairingCode = (length = 6): string => {
 export const generateQrCodeDataUrl = async (
   payload: string | Record<string, unknown>,
 ): Promise<string> => {
-  const content =
-    typeof payload === "string" ? payload : JSON.stringify(payload);
+  const content = typeof payload === "string" ? payload : JSON.stringify(payload);
 
   return QRCode.toDataURL(content, {
     errorCorrectionLevel: "M",
@@ -55,21 +39,4 @@ export const generateQrCodeDataUrl = async (
  */
 export const hashPairingCode = (code: string): string => {
   return createHash("sha256").update(code).digest("hex");
-};
-
-/**
- * Checks if a pairing code timestamp has expired.
- */
-export const isPairingCodeExpired = (expiresAt?: Date | null): boolean => {
-  if (!expiresAt) return true;
-  return new Date(expiresAt).getTime() <= Date.now();
-};
-
-/**
- * Calculates remaining validity in seconds.
- */
-export const getRemainingSeconds = (expiresAt?: Date | null): number => {
-  if (!expiresAt) return 0;
-  const diffMs = new Date(expiresAt).getTime() - Date.now();
-  return Math.max(0, Math.floor(diffMs / 1000));
 };

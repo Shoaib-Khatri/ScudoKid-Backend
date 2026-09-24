@@ -1,21 +1,14 @@
 import { DataTypes, Model, ModelStatic, Sequelize } from "sequelize";
 import { sequelize } from "../config/database";
-import {
-  IRoleAttributes,
-  IRoleCreationAttributes,
-  RoleType,
-} from "../interfaces/user.interface";
+import { IRoleAttributes, IRoleCreationAttributes } from "../interfaces/user.interface";
 
-export type RoleInstance = Model<IRoleAttributes, IRoleCreationAttributes> &
-  IRoleAttributes;
+export type RoleInstance = Model<IRoleAttributes, IRoleCreationAttributes> & IRoleAttributes;
 
 export type Role = RoleInstance;
 
 export type RoleModel = ModelStatic<RoleInstance>;
 
-export const defineRole = (
-  sequelizeInstance: Sequelize = sequelize,
-): RoleModel => {
+export const defineRole = (sequelizeInstance: Sequelize = sequelize): RoleModel => {
   return sequelizeInstance.define<RoleInstance>(
     "role",
     {

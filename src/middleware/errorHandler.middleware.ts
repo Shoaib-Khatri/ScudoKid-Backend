@@ -2,6 +2,7 @@ import { Request, Response, NextFunction, ErrorRequestHandler } from "express";
 import { StatusCodes } from "http-status-codes";
 import Boom from "@hapi/boom";
 import { logger } from "../config/logger";
+import { isDev } from "../config/env";
 import {
   ValidationError as SequelizeValidationError,
   UniqueConstraintError,
@@ -54,14 +55,23 @@ export const parseStackTrace = (
   }
 
   const origin =
-    frames.find(
-      (f) =>
-        !f.filePath.includes("node_modules") &&
-        !f.filePath.includes("internal/"),
-    ) || frames[0];
+    frames.find((f) => !f.filePath.includes("node_modules") && !f.filePath.includes("internal/")) ||
+    frames[0];
 
   return { origin, frames };
 };
+
+const SEQUELIZE_ERROR_CLASSES = [
+  SequelizeValidationError,
+  UniqueConstraintError,
+  ForeignKeyConstraintError,
+  ExclusionConstraintError,
+  ConnectionError,
+  ConnectionRefusedError,
+  ConnectionTimedOutError,
+  TimeoutError,
+  DatabaseError,
+];
 
 /**
  * Detects Sequelize ORM errors so they can be mapped to readable status codes
@@ -69,17 +79,22 @@ export const parseStackTrace = (
  */
 export const isSequelizeError = (err: any): boolean => {
   return (
-    err instanceof SequelizeValidationError ||
-    err instanceof UniqueConstraintError ||
-    err instanceof ForeignKeyConstraintError ||
-    err instanceof ExclusionConstraintError ||
-    err instanceof ConnectionError ||
-    err instanceof ConnectionRefusedError ||
-    err instanceof ConnectionTimedOutError ||
-    err instanceof TimeoutError ||
-    err instanceof DatabaseError ||
+    SEQUELIZE_ERROR_CLASSES.some((ErrorClass) => err instanceof ErrorClass) ||
     Boolean(err?.name && err.name.includes("Sequelize"))
   );
+};
+
+const mapConstraintItems = (items: any[] = []): IValidationErrorItem[] =>
+  items.map((e) => ({
+    message: e.message,
+    path: e.path,
+    type: e.type,
+    value: e.value,
+  }));
+
+const DEFAULT_ERROR = {
+  statusCode: StatusCodes.INTERNAL_SERVER_ERROR,
+  message: "Internal Server Error",
 };
 
 /**
@@ -91,29 +106,20 @@ export const mapSequelizeError = (err: any): IMappedSequelizeError => {
     err instanceof ForeignKeyConstraintError ||
     err instanceof ExclusionConstraintError
   ) {
-    const items: any[] = (err as any).errors || [];
+    const items = mapConstraintItems((err as any).errors);
     return {
       statusCode: StatusCodes.CONFLICT,
       message: items[0]?.message || "Duplicate or conflicting record",
-      errors: items.map((e: any) => ({
-        message: e.message,
-        path: e.path,
-        type: e.type,
-        value: e.value,
-      })),
+      errors: items,
     };
   }
 
   if (err instanceof SequelizeValidationError) {
+    const items = mapConstraintItems(err.errors);
     return {
       statusCode: StatusCodes.BAD_REQUEST,
-      message: err.errors?.[0]?.message || "Validation error",
-      errors: err.errors?.map((e: any) => ({
-        message: e.message,
-        path: e.path,
-        type: e.type,
-        value: e.value,
-      })),
+      message: items[0]?.message || "Validation error",
+      errors: items,
     };
   }
 
@@ -137,9 +143,44 @@ export const mapSequelizeError = (err: any): IMappedSequelizeError => {
   }
 
   return {
-    statusCode:
-      err.statusCode || err.status || StatusCodes.INTERNAL_SERVER_ERROR,
-    message: err.message || "Internal Server Error",
+    statusCode: err.statusCode || err.status || DEFAULT_ERROR.statusCode,
+    message: err.message || DEFAULT_ERROR.message,
+  };
+};
+
+/**
+ * Assembles the standardized error response body, attaching the dev-only
+ * stack origin for unexpected (5xx) errors.
+ */
+const buildErrorResponse = (
+  statusCode: number,
+  message: string,
+  errorName: string,
+  fieldErrors: IValidationErrorItem[] | undefined,
+  origin: IStackFrame | undefined,
+): IErrorResponseBody => {
+  const includeOrigin = isDev && statusCode >= 500;
+
+  return {
+    meta: {
+      status: statusCode,
+      message,
+    },
+    error: {
+      name: errorName,
+      ...(fieldErrors && { errors: fieldErrors }),
+      ...(includeOrigin && {
+        origin: origin
+          ? {
+              function: origin.functionName,
+              file: origin.fileName,
+              line: origin.lineNumber,
+              column: origin.columnNumber,
+              fullPath: origin.filePath,
+            }
+          : null,
+      }),
+    },
   };
 };
 
@@ -152,8 +193,8 @@ export const globalErrorHandler: ErrorRequestHandler = (
   res: Response,
   _next: NextFunction,
 ): void => {
-  let statusCode = StatusCodes.INTERNAL_SERVER_ERROR;
-  let message = "Internal Server Error";
+  let statusCode = DEFAULT_ERROR.statusCode;
+  let message = DEFAULT_ERROR.message;
   let fieldErrors: IValidationErrorItem[] | undefined;
 
   if (Boom.isBoom(err)) {
@@ -165,39 +206,24 @@ export const globalErrorHandler: ErrorRequestHandler = (
     message = mapped.message;
     fieldErrors = mapped.errors;
   } else {
-    statusCode =
-      err.statusCode || err.status || StatusCodes.INTERNAL_SERVER_ERROR;
-    message = err.message || "Internal Server Error";
+    statusCode = err.statusCode || err.status || DEFAULT_ERROR.statusCode;
+    message = err.message || DEFAULT_ERROR.message;
   }
 
   const stackInfo = parseStackTrace(err.stack);
   const log = req.log || logger;
   log.error({ err, origin: stackInfo.origin }, `[ErrorHandler] ${message}`);
 
-  const errorResponseBody: IErrorResponseBody = {
-    meta: {
-      status: statusCode,
-      message,
-    },
-    error: {
-      name: err.name || (Boom.isBoom(err) ? "BoomError" : "Error"),
-      ...(fieldErrors && { errors: fieldErrors }),
-      ...(process.env.NODE_ENV !== "production" &&
-        statusCode >= 500 && {
-          origin: stackInfo.origin
-            ? {
-                function: stackInfo.origin.functionName,
-                file: stackInfo.origin.fileName,
-                line: stackInfo.origin.lineNumber,
-                column: stackInfo.origin.columnNumber,
-                fullPath: stackInfo.origin.filePath,
-              }
-            : null,
-        }),
-    },
-  };
+  const errorName = err.name || (Boom.isBoom(err) ? "BoomError" : "Error");
+  const responseBody = buildErrorResponse(
+    statusCode,
+    message,
+    errorName,
+    fieldErrors,
+    stackInfo.origin,
+  );
 
-  res.status(statusCode).json(errorResponseBody);
+  res.status(statusCode).json(responseBody);
 };
 
 export default globalErrorHandler;

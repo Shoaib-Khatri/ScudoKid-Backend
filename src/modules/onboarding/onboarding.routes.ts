@@ -22,11 +22,7 @@ router.post("/step-2", authMiddleware, step2Child);
 router.get("/child/:childId/device", authMiddleware, getChildDevice);
 
 // Step 3: Regenerate fresh pairing code & QR code (valid 10 min)
-router.post(
-  "/child/:childId/regenerate-code",
-  authMiddleware,
-  regenerateChildCode,
-);
+router.post("/child/:childId/regenerate-code", authMiddleware, regenerateChildCode);
 
 // Get current onboarding progress and details
 router.get("/status", authMiddleware, getStatus);

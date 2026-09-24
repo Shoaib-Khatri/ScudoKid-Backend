@@ -1,42 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import Boom from "@hapi/boom";
-import { User } from "../models/User";
-import { Role } from "../models/Role";
-import { verifyAccessToken, ITokenPayload } from "../helpers/auth";
-
-export interface IAuthenticatedUser {
-  id: string;
-  name: string;
-  email: string;
-  role: string;
-}
-
-/**
- * Re-resolves the user from the database given their decoded user ID and token issued-at time.
- * Catches deactivated accounts or missing users immediately.
- */
-export const resolveAuthenticatedUser = async (
-  userId: string,
-  _iat?: number,
-): Promise<IAuthenticatedUser> => {
-  if (!userId) {
-    throw Boom.unauthorized("Invalid user identifier in token");
-  }
-
-  const user = await User.findByPk(userId, {
-    include: [{ model: Role, as: "role" }],
-  });
-  if (!user) {
-    throw Boom.unauthorized("Account not found or no longer active");
-  }
-
-  return {
-    id: user.id,
-    name: user.name || "",
-    email: user.email,
-    role: user.role?.name || "parent",
-  };
-};
+import { authenticateToken } from "../helpers/auth";
 
 /**
  * HTTP Auth Middleware for Express routes.
@@ -54,22 +18,19 @@ export const authMiddleware = async (
     }
 
     const token = authHeader.split(" ")[1];
-    let decoded: ITokenPayload;
     try {
-      decoded = verifyAccessToken(token);
-    } catch {
+      req.user = (await authenticateToken(token)).user;
+    } catch (error) {
+      // A raw jsonwebtoken error (verify-stage failure) isn't Boom-typed;
+      // normalize it. A Boom error (resolve-stage failure) already carries
+      // its own specific, safe-to-show message — let it pass through as-is.
+      if (Boom.isBoom(error)) throw error;
       throw Boom.unauthorized("Invalid or expired token");
     }
-
-    const user = await resolveAuthenticatedUser(decoded.id, decoded.iat);
-    (req as unknown as { user: IAuthenticatedUser }).user = user;
     next();
   } catch (error) {
     next(error);
   }
 };
 
-export default {
-  resolveAuthenticatedUser,
-  authMiddleware,
-};
+export default authMiddleware;

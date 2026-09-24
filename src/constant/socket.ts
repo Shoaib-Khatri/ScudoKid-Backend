@@ -4,24 +4,20 @@
  */
 
 export const SOCKET_EVENTS = {
-    // Example event as reference
-    EXAMPLE: 'example',
+  // Example event as reference
+  EXAMPLE: "example",
+
+  // Child device pairing lifecycle
+  PAIRING_STARTED: "child:pairing_started",
+  PAIRING_SUCCESS: "child:pairing_success",
+  DEVICE_UNPAIRED: "child:device_unpaired",
 } as const;
 
-// Alias kept for call sites that prefer the shorter or PascalCase name.
-export const SocketEvents = SOCKET_EVENTS;
-
 export const SOCKET_ROOMS = {
-    // Every authenticated socket auto-joins its own user room — lets any
-    // server-side code target "this one user" without knowing their socket id.
-    user: (userId: string) => `user:${userId}`,
+  // Every authenticated socket auto-joins its own user room — lets any
+  // server-side code target "this one user" without knowing their socket id.
+  user: (userId: string) => `user:${userId}`,
 
-    // Room-builder function for example entity subscriptions
-    example: (id: string) => `example:${id}`,
-};
-
-export default {
-    SOCKET_EVENTS,
-    SocketEvents,
-    SOCKET_ROOMS,
+  // Room-builder function for example entity subscriptions
+  example: (id: string) => `example:${id}`,
 };

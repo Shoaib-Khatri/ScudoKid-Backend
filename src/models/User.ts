@@ -1,12 +1,10 @@
 import { DataTypes, Model, ModelStatic, Sequelize } from "sequelize";
 import { sequelize } from "../config/database";
-import {
-  IUserAttributes,
-  IUserCreationAttributes,
-} from "../interfaces/user.interface";
+import { IUserAttributes, IUserCreationAttributes } from "../interfaces/user.interface";
 import type { RoleInstance } from "./Role";
 import type { UserSessionInstance } from "./UserSession";
 import type { ChildInstance } from "./Child";
+import { ONBOARDING_STEP } from "../constant/onboarding";
 
 export type UserInstance = Model<IUserAttributes, IUserCreationAttributes> &
   IUserAttributes & {
@@ -19,9 +17,7 @@ export type User = UserInstance;
 
 export type UserModel = ModelStatic<UserInstance>;
 
-export const defineUser = (
-  sequelizeInstance: Sequelize = sequelize,
-): UserModel => {
+export const defineUser = (sequelizeInstance: Sequelize = sequelize): UserModel => {
   return sequelizeInstance.define<UserInstance>(
     "user",
     {
@@ -60,7 +56,7 @@ export const defineUser = (
       onboardingStep: {
         type: DataTypes.INTEGER,
         allowNull: false,
-        defaultValue: 1, // Step 1: Parent Details
+        defaultValue: ONBOARDING_STEP.PARENT,
       },
       isOnboarded: {
         type: DataTypes.BOOLEAN,

@@ -18,15 +18,11 @@ export interface ValidationIndexStats {
 }
 
 export interface ValidationIndex {
-  readonly staticByMethod: Readonly<
-    Record<HTTPMethod, Readonly<Record<string, Joi.Schema>>>
-  >;
+  readonly staticByMethod: Readonly<Record<HTTPMethod, Readonly<Record<string, Joi.Schema>>>>;
   readonly dynamicByMethodAndSegment: Readonly<
     Record<HTTPMethod, Readonly<Record<string, ReadonlyArray<CompiledRoute>>>>
   >;
-  readonly dynamicCatchAllByMethod: Readonly<
-    Record<HTTPMethod, ReadonlyArray<CompiledRoute>>
-  >;
+  readonly dynamicCatchAllByMethod: Readonly<Record<HTTPMethod, ReadonlyArray<CompiledRoute>>>;
   readonly validatorPaths: ReadonlySet<string>;
   readonly stats: Readonly<ValidationIndexStats>;
 }

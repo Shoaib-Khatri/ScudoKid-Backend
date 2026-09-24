@@ -22,7 +22,6 @@ export interface IForgotPasswordPayload {
 
 export interface ISetNewPasswordPayload {
   password: string;
-  userId?: string;
 }
 
 export interface IChangePasswordPayload {
@@ -36,7 +35,6 @@ export interface IAuthResponse {
   email?: string;
   role?: string;
   token?: string;
-  resetToken?: string;
   isVerified?: boolean;
   message: string;
 }

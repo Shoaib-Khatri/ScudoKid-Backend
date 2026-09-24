@@ -7,15 +7,8 @@ import {
   setNewPasswordSchema,
   changePasswordSchema,
 } from "./auth.schema";
-import {
-  parentOnboardingSchema,
-  childOnboardingSchema,
-} from "./onboarding.schema";
-import {
-  initiatePairingSchema,
-  confirmPairingSchema,
-  unpairChildSchema,
-} from "./pairing.schema";
+import { parentOnboardingSchema, childOnboardingSchema } from "./onboarding.schema";
+import { initiatePairingSchema, confirmPairingSchema, unpairChildSchema } from "./pairing.schema";
 
 /**
  * Route validator definitions organized by path and HTTP method.

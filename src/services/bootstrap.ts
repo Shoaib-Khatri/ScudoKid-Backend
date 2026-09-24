@@ -1,34 +1,38 @@
 import { Server as HttpServer } from "node:http";
 import { connectDatabase, syncDatabase } from "../config/database";
 import { connectRedis } from "../config/redis";
+import { logger } from "../config/logger";
+import { isDev } from "../config/env";
 import { initSocket } from "../socket";
 import { seedRoles } from "../seed";
+
+const startServer = (httpServer: HttpServer, port: number, statusMessage: string): void => {
+  httpServer.listen(port, () => {
+    logger.info(
+      { port, url: `http://localhost:${port}`, env: process.env.NODE_ENV || "development" },
+      statusMessage,
+    );
+  });
+};
 
 /**
  * Connects to Postgres and Redis concurrently, initializes Socket.IO,
  * then starts the shared HTTP server.
  */
-export const bootstrap = async (
-  httpServer: HttpServer,
-  port: number,
-): Promise<void> => {
+export const bootstrap = async (httpServer: HttpServer, port: number): Promise<void> => {
   try {
     await Promise.all([connectDatabase(), connectRedis()]);
     await syncDatabase();
     await seedRoles();
 
     initSocket(httpServer);
-    console.log("⚡ [Socket] Initialized.");
+    logger.info("[Socket] Initialized");
 
-    httpServer.listen(port, () => {
-      console.log(`🚀 ScudoKid Backend server listening on port ${port}`);
-      console.log(`   Local URL: http://localhost:${port}`);
-      console.log(`   Environment: ${process.env.NODE_ENV || "development"}`);
-    });
+    startServer(httpServer, port, "ScudoKid Backend server listening");
   } catch (error) {
-    console.error("❌ Server failed to start:", error);
+    logger.error({ err: error }, "Server failed to start");
 
-    if (process.env.NODE_ENV === "production") {
+    if (!isDev) {
       process.exit(1);
     }
 
@@ -36,11 +40,11 @@ export const bootstrap = async (
       initSocket(httpServer);
     } catch {}
 
-    httpServer.listen(port, () => {
-      console.log(
-        `🚀 ScudoKid Backend server listening on port ${port} (degraded — DB/Redis disconnected)`,
-      );
-    });
+    startServer(
+      httpServer,
+      port,
+      "ScudoKid Backend server listening (degraded — DB/Redis disconnected)",
+    );
   }
 };
 

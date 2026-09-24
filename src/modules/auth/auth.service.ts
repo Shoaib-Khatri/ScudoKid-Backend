@@ -14,12 +14,14 @@ import {
   hashPassword,
   comparePassword,
   isOtpValid,
+  isFallbackOtp,
   toSafeUser,
   createAuthToken,
-  isSessionExpired,
   issueOtpSession,
   resolveRoleId,
 } from "../../helpers/auth";
+import { isExpired } from "../../helpers/time";
+import { roleNameOf } from "../../constant/role";
 
 export const register = async (
   payload: IRegisterPayload,
@@ -34,7 +36,7 @@ export const register = async (
   return {
     userId: user.id,
     email: user.email,
-    role: user.role?.name || "parent",
+    role: roleNameOf(user),
     message: "Registration successful. Please verify the OTP sent to your email.",
   };
 };
@@ -44,10 +46,14 @@ export const verifyOtp = async (
   _clientInfo?: IClientInfo,
 ): Promise<IAuthResponse> => {
   const user = AuthValidator.ensureUserExists(await AuthRepository.findById(payload.userId));
-  const session = AuthValidator.ensureOtpSessionExists(await AuthRepository.findLatestOtpSession(payload.userId));
+  const session = AuthValidator.ensureOtpSessionExists(
+    await AuthRepository.findLatestOtpSession(payload.userId),
+  );
 
   AuthValidator.ensureOtpMatches(isOtpValid(payload.otp, session.otp));
-  AuthValidator.ensureOtpNotExpired(isSessionExpired(session.otpExpiresAt, payload.otp));
+  AuthValidator.ensureOtpNotExpired(
+    !isFallbackOtp(payload.otp) && isExpired(session.otpExpiresAt, false),
+  );
 
   const token = createAuthToken(user, session.otpPurpose || "verification");
   await AuthRepository.verifySession(session.id, token);
@@ -71,7 +77,9 @@ export const login = async (
   payload: ILoginPayload,
   clientInfo: IClientInfo,
 ): Promise<IAuthResponse> => {
-  const user = AuthValidator.ensureValidUserCredentials(await AuthRepository.findByEmail(payload.email));
+  const user = AuthValidator.ensureValidUserCredentials(
+    await AuthRepository.findByEmail(payload.email),
+  );
   AuthValidator.ensureValidCredentials(await comparePassword(payload.password, user.password));
 
   if (!user.isVerified) {
@@ -140,7 +148,9 @@ export const changePassword = async (
   payload: IChangePasswordPayload,
 ): Promise<IAuthResponse> => {
   const user = AuthValidator.ensureUserExists(await AuthRepository.findById(userId));
-  AuthValidator.ensureCurrentPasswordMatches(await comparePassword(payload.oldPassword, user.password));
+  AuthValidator.ensureCurrentPasswordMatches(
+    await comparePassword(payload.oldPassword, user.password),
+  );
   AuthValidator.ensureNewPasswordDifferent(payload.oldPassword, payload.newPassword);
 
   await AuthRepository.updatePassword(userId, await hashPassword(payload.newPassword));
@@ -154,11 +164,4 @@ export const AuthService = {
   forgotPassword,
   setNewPassword,
   changePassword,
-  resolveRoleId,
-  issueOtpSession,
-  toSafeUser,
-  createAuthToken,
-  isSessionExpired,
 };
-
-export default AuthService;

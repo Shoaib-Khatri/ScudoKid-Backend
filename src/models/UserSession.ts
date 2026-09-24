@@ -6,10 +6,7 @@ import {
 } from "../interfaces/user.interface";
 import type { UserInstance } from "./User";
 
-export type UserSessionInstance = Model<
-  IUserSessionAttributes,
-  IUserSessionCreationAttributes
-> &
+export type UserSessionInstance = Model<IUserSessionAttributes, IUserSessionCreationAttributes> &
   IUserSessionAttributes & {
     user?: UserInstance;
   };
@@ -18,9 +15,7 @@ export type UserSession = UserSessionInstance;
 
 export type UserSessionModel = ModelStatic<UserSessionInstance>;
 
-export const defineUserSession = (
-  sequelizeInstance: Sequelize = sequelize,
-): UserSessionModel => {
+export const defineUserSession = (sequelizeInstance: Sequelize = sequelize): UserSessionModel => {
   return sequelizeInstance.define<UserSessionInstance>(
     "userSession",
     {

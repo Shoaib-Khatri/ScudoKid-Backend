@@ -1,16 +1,8 @@
+import Boom from "@hapi/boom";
 import { User } from "../../models/User";
 import { Child } from "../../models/Child";
-import {
-  IStep1ParentPayload,
-  IStep2ChildPayload,
-} from "../../interfaces/onboarding.interface";
-
-/**
- * Finds a user by primary key ID.
- */
-export const findUserById = async (userId: string): Promise<User | null> => {
-  return (await User.findByPk(userId)) as User | null;
-};
+import { IStep1ParentPayload, IStep2ChildPayload } from "../../interfaces/onboarding.interface";
+import { findUserById, findUserOrThrow } from "../../repositories/user.repository";
 
 /**
  * Updates parent profile details directly in the users table.
@@ -70,23 +62,9 @@ export const createChild = async (
 };
 
 /**
- * Finds all children belonging to a parent.
- */
-export const findChildrenByParent = async (
-  parentId: string,
-): Promise<Child[]> => {
-  return (await Child.findAll({
-    where: { parentId },
-    order: [["createdAt", "ASC"]],
-  })) as Child[];
-};
-
-/**
  * Retrieves complete user with their registered children.
  */
-export const getUserWithChildren = async (
-  userId: string,
-): Promise<User | null> => {
+export const getUserWithChildren = async (userId: string): Promise<User | null> => {
   return (await User.findByPk(userId, {
     include: [{ model: Child, as: "children" }],
   })) as User | null;
@@ -105,11 +83,25 @@ export const findChildByIdAndParent = async (
 };
 
 /**
+ * Finds a child belonging to a specific parent, or throws a 404 Boom error.
+ * Shared by every flow that must ensure the requesting parent owns the child
+ * before acting on it (pairing-code retrieval/regeneration, unpairing).
+ */
+export const findChildForParentOrThrow = async (
+  childId: string,
+  parentId: string,
+): Promise<Child> => {
+  const child = await findChildByIdAndParent(childId, parentId);
+  if (!child) {
+    throw Boom.notFound("Child not found or does not belong to the authenticated parent.");
+  }
+  return child;
+};
+
+/**
  * Finds a child by their active pairing code.
  */
-export const findChildByPairingCode = async (
-  code: string,
-): Promise<Child | null> => {
+export const findChildByPairingCode = async (code: string): Promise<Child | null> => {
   return (await Child.findOne({
     where: { pairingCode: code.trim().toUpperCase() },
   })) as Child | null;
@@ -123,10 +115,7 @@ export const updateChildPairingCode = async (
   pairingCode: string,
   pairingCodeExpiresAt: Date,
 ): Promise<Child | null> => {
-  await Child.update(
-    { pairingCode, pairingCodeExpiresAt },
-    { where: { id: childId } },
-  );
+  await Child.update({ pairingCode, pairingCodeExpiresAt }, { where: { id: childId } });
   return (await Child.findByPk(childId)) as Child | null;
 };
 
@@ -168,16 +157,15 @@ export const unlinkChildDevice = async (childId: string): Promise<Child | null> 
 // Function-based repository object export
 export const OnboardingRepository = {
   findUserById,
+  findUserOrThrow,
   updateParentDetails,
   updateUserProgress,
   createChild,
-  findChildrenByParent,
   getUserWithChildren,
   findChildByIdAndParent,
+  findChildForParentOrThrow,
   findChildByPairingCode,
   updateChildPairingCode,
   linkChildDevice,
   unlinkChildDevice,
 };
-
-export default OnboardingRepository;

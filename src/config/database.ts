@@ -1,13 +1,13 @@
 import { Sequelize } from "sequelize";
-
-export const isDev = process.env.NODE_ENV !== "production";
+import { isDev } from "./env";
+import { logger } from "./logger";
 
 const dbUrl = new URL(process.env.DATABASE_URL ?? "");
 dbUrl.search = "";
 
 export const sequelize = new Sequelize(dbUrl.toString(), {
   dialect: "postgres",
-  logging: isDev ? (msg: string) => console.log(msg) : false,
+  logging: isDev ? (msg: string) => logger.debug(msg) : false,
   dialectOptions: {
     ssl: {
       require: true,
@@ -26,28 +26,21 @@ export const sequelize = new Sequelize(dbUrl.toString(), {
 });
 
 sequelize.addHook("afterDefine", (model: any) => {
-  model.prototype.toJSON = function (this: {
-    get: () => Record<string, unknown>;
-  }) {
+  model.prototype.toJSON = function (this: { get: () => Record<string, unknown> }) {
     const values = { ...this.get() };
     delete values.password;
     return values;
   };
 });
 
-export const connectDatabase = async (
-  retries = 5,
-  delayMs = 3000,
-): Promise<void> => {
+export const connectDatabase = async (retries = 5, delayMs = 3000): Promise<void> => {
   for (let attempt = 1; attempt <= retries; attempt++) {
     try {
       await sequelize.authenticate();
-      console.log("✅ PostgreSQL connected successfully");
+      logger.info("PostgreSQL connected successfully");
       return;
     } catch (error: any) {
-      console.error(
-        `❌ Database connection failed (attempt ${attempt}/${retries}): ${error.message}`,
-      );
+      logger.error({ err: error, attempt, retries }, "Database connection failed");
       if (attempt === retries) {
         throw error;
       }
@@ -60,14 +53,11 @@ export const syncDatabase = async (): Promise<void> => {
   if (isDev) {
     try {
       await sequelize.sync({ alter: true });
-      console.log("✅ Database synced (models synchronized)");
+      logger.info("Database synced (models synchronized)");
     } catch (error: any) {
-      if (
-        error?.original?.code === "42601" ||
-        error?.name === "SequelizeDatabaseError"
-      ) {
+      if (error?.original?.code === "42601" || error?.name === "SequelizeDatabaseError") {
         await sequelize.sync();
-        console.log("✅ Database synced (standard sync fallback)");
+        logger.info("Database synced (standard sync fallback)");
       } else {
         throw error;
       }

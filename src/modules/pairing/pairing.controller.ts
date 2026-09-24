@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { asyncHandler } from "../../helpers/asyncHandler";
+import { respond } from "../../helpers/response";
 import { PairingService } from "./pairing.service";
 
 /**
@@ -15,9 +16,7 @@ export const initiatePairingHandler = asyncHandler(
       deviceInfo,
     });
 
-    res.locals.data = result;
-    res.locals.message = result.message;
-    res.statusCode = 200;
+    respond(res, result);
   },
 );
 
@@ -35,9 +34,7 @@ export const confirmPairingHandler = asyncHandler(
       deviceInfo,
     });
 
-    res.locals.data = result;
-    res.locals.message = result.message;
-    res.statusCode = 201;
+    respond(res, result, 201);
   },
 );
 
@@ -46,13 +43,11 @@ export const confirmPairingHandler = asyncHandler(
  */
 export const unpairChildHandler = asyncHandler(
   async (req: Request, res: Response): Promise<void> => {
-    const parentId = (req as any).user?.id;
+    const parentId = req.user!.id;
     const { childId } = req.params;
 
     const result = await PairingService.unpairChild(parentId, childId);
 
-    res.locals.data = result;
-    res.locals.message = result.message;
-    res.statusCode = 200;
+    respond(res, result);
   },
 );

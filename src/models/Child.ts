@@ -1,9 +1,6 @@
 import { DataTypes, Model, ModelStatic, Sequelize } from "sequelize";
 import { sequelize } from "../config/database";
-import {
-  IChildAttributes,
-  IChildCreationAttributes,
-} from "../interfaces/onboarding.interface";
+import { IChildAttributes, IChildCreationAttributes } from "../interfaces/onboarding.interface";
 import type { UserInstance } from "./User";
 
 export type ChildInstance = Model<IChildAttributes, IChildCreationAttributes> &
@@ -15,9 +12,7 @@ export type Child = ChildInstance;
 
 export type ChildModel = ModelStatic<ChildInstance>;
 
-export const defineChild = (
-  sequelizeInstance: Sequelize = sequelize,
-): ChildModel => {
+export const defineChild = (sequelizeInstance: Sequelize = sequelize): ChildModel => {
   return sequelizeInstance.define<ChildInstance>(
     "child",
     {

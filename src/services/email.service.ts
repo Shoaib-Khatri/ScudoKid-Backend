@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import nodemailer, { Transporter } from "nodemailer";
 import { ISendEmailOptions } from "../interfaces/email.interface";
+import { OTP_EXPIRY_MINUTES } from "../config/env";
 
 const getTransporter = (): Transporter => {
   const rawPass = process.env.SMTP_PASS || "";
@@ -41,9 +42,7 @@ export const sendOtpEmail = async (
   purpose: "verification" | "password_reset" = "verification",
 ): Promise<void> => {
   const isVerification = purpose === "verification";
-  const purposeTitle = isVerification
-    ? "Verify your email"
-    : "Reset your password";
+  const purposeTitle = isVerification ? "Verify your email" : "Reset your password";
   const purposeDesc = isVerification
     ? "Use the one-time code below to verify your email address."
     : "Use the one-time code below to reset your account password.";
@@ -51,13 +50,10 @@ export const sendOtpEmail = async (
   const rawName = to.split("@")[0];
   const userName = rawName.charAt(0).toUpperCase() + rawName.slice(1);
 
-  const expiryMinutes = process.env.OTP_EXPIRY_MINUTES || "10";
+  const expiryMinutes = String(OTP_EXPIRY_MINUTES);
   const year = new Date().getFullYear().toString();
 
-  const templatePath = path.join(
-    __dirname,
-    "../templates/otp-verification.html",
-  );
+  const templatePath = path.join(__dirname, "../templates/otp-verification.html");
   let template = await fs.promises.readFile(templatePath, "utf-8");
 
   template = template

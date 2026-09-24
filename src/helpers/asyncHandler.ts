@@ -1,9 +1,9 @@
-import { Request, Response, NextFunction, RequestHandler } from 'express';
+import { Request, Response, NextFunction, RequestHandler } from "express";
 
 export type AsyncRequestHandler = (
-    req: Request,
-    res: Response,
-    next: NextFunction
+  req: Request,
+  res: Response,
+  next: NextFunction,
 ) => Promise<any> | void;
 
 /**
@@ -14,15 +14,15 @@ export type AsyncRequestHandler = (
  * only set res.locals.data/message, they never call next() themselves.
  */
 export const asyncHandler = (fn: AsyncRequestHandler): RequestHandler => {
-    return (req: Request, res: Response, next: NextFunction): void => {
-        Promise.resolve(fn(req, res, next))
-            .then(() => {
-                if (!res.headersSent) {
-                    next();
-                }
-            })
-            .catch(next);
-    };
+  return (req: Request, res: Response, next: NextFunction): void => {
+    Promise.resolve(fn(req, res, next))
+      .then(() => {
+        if (!res.headersSent) {
+          next();
+        }
+      })
+      .catch(next);
+  };
 };
 
 export default asyncHandler;

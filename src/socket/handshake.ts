@@ -1,6 +1,6 @@
 import { Socket } from "socket.io";
-import { resolveAuthenticatedUser } from "../middleware/auth.middleware";
-import { verifyAccessToken, ITokenPayload } from "../helpers/auth";
+import Boom from "@hapi/boom";
+import { authenticateToken } from "../helpers/auth";
 
 export interface SocketUser {
   id: string;
@@ -26,30 +26,22 @@ export const socketHandshake = async (
     return next(new Error("No authentication token"));
   }
 
-  let decoded: ITokenPayload;
   try {
-    decoded = verifyAccessToken(token);
-  } catch {
-    return next(new Error("Invalid or expired token"));
-  }
-
-  if (!decoded || !decoded.id) {
-    return next(new Error("Invalid or expired token"));
-  }
-
-  try {
-    // Re-resolve from DB rather than trusting JWT payload alone
-    const user = await resolveAuthenticatedUser(decoded.id, decoded.iat);
+    const { user, decoded } = await authenticateToken(token);
     socket.data.user = {
       id: user.id,
-      role: user.role ?? "",
+      role: user.role,
       iat: decoded.iat,
     } as SocketUser;
     next();
-  } catch {
-    next(
-      new Error("Account is deactivated, suspended, or session was revoked"),
-    );
+  } catch (error) {
+    // A raw jsonwebtoken error (verify-stage failure) means the token itself is
+    // bad; a Boom error (resolve-stage failure) means the account is gone/inactive.
+    if (Boom.isBoom(error)) {
+      next(new Error("Account is deactivated, suspended, or session was revoked"));
+    } else {
+      next(new Error("Invalid or expired token"));
+    }
   }
 };
 

@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { connectDatabase, syncDatabase } from "./config/database";
+import { logger } from "./config/logger";
 import { Role } from "./models/Role";
 import { RoleType } from "./interfaces/user.interface";
 
@@ -16,14 +17,12 @@ export const defaultRoles: Array<{
   {
     id: 2,
     name: "child",
-    description:
-      "Child account with protective monitoring and parental supervision",
+    description: "Child account with protective monitoring and parental supervision",
   },
   {
     id: 3,
     name: "admin",
-    description:
-      "Platform administrator with management and monitoring privileges",
+    description: "Platform administrator with management and monitoring privileges",
   },
 ];
 
@@ -43,9 +42,7 @@ export const seedRoles = async (): Promise<void> => {
       await role.save();
     }
   }
-  console.log(
-    "✅ Default roles seeded successfully: 1: parent, 2: child, 3: admin",
-  );
+  logger.info("Default roles seeded successfully: 1: parent, 2: child, 3: admin");
 };
 
 export const runSeed = async (): Promise<void> => {
@@ -53,10 +50,10 @@ export const runSeed = async (): Promise<void> => {
     await connectDatabase();
     await syncDatabase();
     await seedRoles();
-    console.log("🌱 Database seeding completed successfully.");
+    logger.info("Database seeding completed successfully");
     process.exit(0);
   } catch (error) {
-    console.error("❌ Seeding failed:", error);
+    logger.error({ err: error }, "Seeding failed");
     process.exit(1);
   }
 };

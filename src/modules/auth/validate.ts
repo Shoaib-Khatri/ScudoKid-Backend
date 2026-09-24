@@ -1,26 +1,4 @@
-import { Request, Response, NextFunction } from "express";
-import Joi from "joi";
 import Boom from "@hapi/boom";
-
-/**
- * Express middleware for Joi schema validation.
- */
-export const validate = (schema: Joi.ObjectSchema) => {
-  return (req: Request, _res: Response, next: NextFunction): void => {
-    const { error, value } = schema.validate(req.body, {
-      abortEarly: false,
-      stripUnknown: true,
-    });
-
-    if (error) {
-      const message = error.details.map((d) => d.message).join("; ");
-      throw Boom.badRequest(message);
-    }
-
-    req.body = value;
-    next();
-  };
-};
 
 /**
  * Domain Boom validation assertions for Authentication.
@@ -38,10 +16,7 @@ export const AuthValidator = {
   /**
    * Asserts that a user exists in the database and returns the non-null user.
    */
-  ensureUserExists<T>(
-    user: T | null | undefined,
-    message = "User not found",
-  ): T {
+  ensureUserExists<T>(user: T | null | undefined, message = "User not found"): T {
     if (!user) {
       throw Boom.notFound(message);
     }
@@ -100,9 +75,7 @@ export const AuthValidator = {
    */
   ensureAuthToken(userId: string | undefined | null): string {
     if (!userId) {
-      throw Boom.unauthorized(
-        "Authentication token is required to set new password",
-      );
+      throw Boom.unauthorized("Authentication is required");
     }
     return userId;
   },
@@ -112,9 +85,7 @@ export const AuthValidator = {
    */
   ensureResetOtpVerified(isOtpVerified: boolean): void {
     if (!isOtpVerified) {
-      throw Boom.forbidden(
-        "OTP verification is required before setting a new password",
-      );
+      throw Boom.forbidden("OTP verification is required before setting a new password");
     }
   },
 
@@ -132,9 +103,7 @@ export const AuthValidator = {
    */
   ensureNewPasswordDifferent(oldPass: string, newPass: string): void {
     if (oldPass === newPass) {
-      throw Boom.badRequest(
-        "New password cannot be the same as the current password",
-      );
+      throw Boom.badRequest("New password cannot be the same as the current password");
     }
   },
 
@@ -148,5 +117,3 @@ export const AuthValidator = {
     return role;
   },
 };
-
-export default validate;
