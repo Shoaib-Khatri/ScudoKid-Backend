@@ -1,0 +1,109 @@
+import { Optional } from "sequelize";
+
+export const PERMISSION_STATUSES = ["granted", "denied", "revoked", "not_requested"] as const;
+
+export type PermissionStatus = (typeof PERMISSION_STATUSES)[number];
+
+export interface IPermissionEntry {
+  status: PermissionStatus;
+  updatedAt?: string;
+}
+
+export interface IPermissionSnapshot {
+  [permission: string]: IPermissionEntry;
+}
+
+export type DevicePurpose = "android" | "ios";
+
+// ==================== DEVICE PROFILE MODEL ====================
+export interface IDeviceProfileAttributes {
+  id: string;
+  childId: string;
+  purpose?: DevicePurpose | null;
+  os?: string | null;
+  osVersion?: string | null;
+  sdkVersion?: string | null;
+  buildId?: string | null;
+  manufacturer?: string | null;
+  model?: string | null;
+  hashedDeviceId?: string | null;
+  totalRam?: number | null;
+  totalStorage?: number | null;
+  freeStorage?: number | null;
+  screenResolution?: string | null;
+  batteryLevel?: number | null;
+  isCharging?: boolean | null;
+  isRooted?: boolean | null;
+  isEmulator?: boolean | null;
+  lockScreenEnabled?: boolean | null;
+  adbEnabled?: boolean | null;
+  timezone?: string | null;
+  language?: string | null;
+  carrier?: string | null;
+  uptimeSeconds?: number | null;
+  lastBootTime?: Date | string | null;
+  permissions?: IPermissionSnapshot | null;
+  lastCapturedAt?: Date | null;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+export type IDeviceProfileCreationAttributes = Optional<IDeviceProfileAttributes, "id">;
+
+// ==================== DEVICE PROFILE UPLOAD ====================
+export interface IDeviceProfileUploadPayload {
+  purpose?: DevicePurpose;
+  os?: string;
+  osVersion?: string;
+  sdkVersion?: string;
+  buildId?: string;
+  manufacturer?: string;
+  model?: string;
+  hashedDeviceId?: string;
+  totalRam?: number;
+  totalStorage?: number;
+  freeStorage?: number;
+  screenResolution?: string;
+  batteryLevel?: number;
+  isCharging?: boolean;
+  isRooted?: boolean;
+  isEmulator?: boolean;
+  lockScreenEnabled?: boolean;
+  adbEnabled?: boolean;
+  timezone?: string;
+  language?: string;
+  carrier?: string;
+  uptimeSeconds?: number;
+  lastBootTime?: string;
+  permissions?: IPermissionSnapshot;
+}
+
+// ==================== MONITORING DERIVATION ====================
+export type MonitoringCapabilityKey = "location" | "screenTime" | "appInventory" | "sos";
+
+export interface IMonitoringCapability {
+  available: boolean;
+  status: "available" | "degraded" | "unavailable";
+  requiredPermission?: string;
+  reason?: string;
+  lastCheckedAt?: string;
+}
+
+export type IMonitoringReport = Record<MonitoringCapabilityKey, IMonitoringCapability>;
+
+// ==================== RESPONSES ====================
+export interface IDeviceProfileUploadResponse {
+  childId: string;
+  lastCapturedAt?: Date | null;
+  message: string;
+}
+
+export interface IDeviceProfileReadResponse {
+  childId: string;
+  profile: IDeviceProfileAttributes | null;
+  permissions: IPermissionSnapshot;
+  monitoring: IMonitoringReport;
+  stale: boolean;
+  lastCapturedAt?: Date | null;
+  message?: string;
+}

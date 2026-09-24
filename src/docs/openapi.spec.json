@@ -35,6 +35,10 @@
     {
       "name": "Device Pairing",
       "description": "Child device linking via 6-character code & QR code (valid 10 min) with real-time Socket.IO notifications"
+    },
+    {
+      "name": "Child Device",
+      "description": "Child-side device profile & permission-snapshot uploads, and parent-side monitoring status reads"
     }
   ],
   "components": {
@@ -548,6 +552,213 @@
             "nullable": true,
             "example": "/uploads/child-avatar.png",
             "description": "Optional child image URL"
+          }
+        }
+      },
+      "DeviceProfileUploadRequest": {
+        "type": "object",
+        "properties": {
+          "purpose": {
+            "type": "string",
+            "enum": ["android", "ios"],
+            "example": "android"
+          },
+          "os": {
+            "type": "string",
+            "example": "Android"
+          },
+          "osVersion": {
+            "type": "string",
+            "example": "14",
+            "description": "OS version string"
+          },
+          "sdkVersion": {
+            "type": "string",
+            "example": "34"
+          },
+          "buildId": {
+            "type": "string"
+          },
+          "manufacturer": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "hashedDeviceId": {
+            "type": "string",
+            "description": "Hashed device identifier (never a raw MAC/IMEI)"
+          },
+          "totalRam": {
+            "type": "integer",
+            "example": 8589934592
+          },
+          "totalStorage": {
+            "type": "integer"
+          },
+          "freeStorage": {
+            "type": "integer"
+          },
+          "screenResolution": {
+            "type": "string",
+            "example": "1080x2400"
+          },
+          "batteryLevel": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "example": 76
+          },
+          "isCharging": {
+            "type": "boolean"
+          },
+          "isRooted": {
+            "type": "boolean"
+          },
+          "isEmulator": {
+            "type": "boolean"
+          },
+          "lockScreenEnabled": {
+            "type": "boolean"
+          },
+          "adbEnabled": {
+            "type": "boolean"
+          },
+          "timezone": {
+            "type": "string",
+            "example": "Asia/Karachi"
+          },
+          "language": {
+            "type": "string",
+            "example": "en"
+          },
+          "carrier": {
+            "type": "string"
+          },
+          "uptimeSeconds": {
+            "type": "integer"
+          },
+          "lastBootTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "permissions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "enum": ["granted", "denied", "revoked", "not_requested"]
+                },
+                "updatedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            },
+            "description": "Snapshot of device permission states, keyed by permission name",
+            "example": {
+              "ACCESS_FINE_LOCATION": {
+                "status": "granted",
+                "updatedAt": "2026-09-24T10:00:00.000Z"
+              }
+            }
+          }
+        }
+      },
+      "MonitoringCapability": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "false only when the capability is fully unavailable"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["available", "degraded", "unavailable"],
+            "description": "degraded = partially missing (e.g. no background location). unavailable = a critical permission is denied/revoked."
+          },
+          "requiredPermission": {
+            "type": "string",
+            "description": "Set when unavailable: the blocked permission"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Human-readable explanation for degraded/unavailable"
+          },
+          "lastCheckedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "DeviceProfileResponse": {
+        "type": "object",
+        "properties": {
+          "childId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "profile": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeviceProfileUploadRequest"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "lastCapturedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            ],
+            "nullable": true,
+            "description": "null until the child device reports for the first time"
+          },
+          "permissions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "enum": ["granted", "denied", "revoked", "not_requested"]
+                },
+                "updatedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          "monitoring": {
+            "type": "object",
+            "properties": {
+              "location": {
+                "$ref": "#/components/schemas/MonitoringCapability"
+              },
+              "screenTime": {
+                "$ref": "#/components/schemas/MonitoringCapability"
+              },
+              "appInventory": {
+                "$ref": "#/components/schemas/MonitoringCapability"
+              },
+              "sos": {
+                "$ref": "#/components/schemas/MonitoringCapability"
+              }
+            }
+          },
+          "stale": {
+            "type": "boolean",
+            "description": "true when no report received within the staleness window"
+          },
+          "lastCapturedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           }
         }
       }
@@ -1621,6 +1832,137 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Child not found or does not belong to authenticated parent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/child/device/profile": {
+      "post": {
+        "tags": ["Child Device"],
+        "summary": "Upload Device Profile & Permission Snapshot (Child App)",
+        "description": "Child device reports its current hardware/software profile and the state of every requested privacy permission. The backend merges the permission snapshot with previously reported entries and marks `lastCapturedAt`. Requires the child-device JWT issued at pairing (`purpose: child_device_session`).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceProfileUploadRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Device profile stored successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "childId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "lastCapturedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "message": {
+                          "type": "string",
+                          "example": "Device profile stored successfully."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Child device token missing, invalid, or device not linked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/child/{childId}/profile": {
+      "get": {
+        "tags": ["Child Device"],
+        "summary": "Get Child Device Profile & Monitoring Status (Parent)",
+        "description": "Parent reads the child's latest reported device profile, the stored permission snapshot, and a derived monitoring-capability report (location, screen time, app inventory, SOS). A `stale` flag tells the portal whether the child device has stopped reporting.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "childId",
+            "in": "path",
+            "required": true,
+            "description": "Unique UUID of the child profile",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "9e052a11-d682-4cb0-b36d-9ab48cbb4789"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Device profile, permissions, and monitoring status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/DeviceProfileResponse"
+                    }
+                  }
                 }
               }
             }

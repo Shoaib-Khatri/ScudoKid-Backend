@@ -2,6 +2,7 @@ import { Router } from "express";
 import authRoutes from "../modules/auth/auth.routes";
 import onboardingRoutes from "../modules/onboarding/onboarding.routes";
 import pairingRoutes from "../modules/pairing/pairing.routes";
+import childRoutes from "../modules/child/child.routes";
 import { validateRoute } from "../middleware/validate.middleware";
 
 const router = Router();
@@ -13,5 +14,6 @@ router.use(validateRoute);
 router.use("/auth", authRoutes);
 router.use("/onboarding", onboardingRoutes);
 router.use("/pairing", pairingRoutes);
+router.use("/child", childRoutes);
 
 export default router;

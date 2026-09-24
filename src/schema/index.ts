@@ -9,6 +9,10 @@ import {
 } from "./auth.schema";
 import { parentOnboardingSchema, childOnboardingSchema } from "./onboarding.schema";
 import { initiatePairingSchema, confirmPairingSchema, unpairChildSchema } from "./pairing.schema";
+import {
+  upsertDeviceProfileSchema,
+  getChildDeviceProfileSchema,
+} from "./child.schema";
 
 /**
  * Route validator definitions organized by path and HTTP method.
@@ -52,8 +56,17 @@ export const routeValidators: Record<string, Record<string, Joi.Schema>> = {
   "/pairing/child/:childId/unpair": {
     POST: unpairChildSchema,
   },
+
+  // Child device telemetry routes
+  "/child/device/profile": {
+    POST: upsertDeviceProfileSchema,
+  },
+  "/child/:childId/profile": {
+    GET: getChildDeviceProfileSchema,
+  },
 };
 
 export * from "./auth.schema";
 export * from "./onboarding.schema";
 export * from "./pairing.schema";
+export * from "./child.schema";
