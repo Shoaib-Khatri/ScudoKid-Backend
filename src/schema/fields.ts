@@ -6,7 +6,7 @@ import Joi from "joi";
  */
 
 export const emailField = (): Joi.StringSchema =>
-  Joi.string().email().required().messages({
+  Joi.string().trim().lowercase().email().required().messages({
     "string.email": "Must be a valid email address",
     "any.required": "Email is required",
   });

@@ -11,15 +11,33 @@ export const registerSchema = Joi.object({
 });
 
 export const verifyOtpSchema = Joi.object({
-  userId: Joi.string().required().messages({
-    "any.required": "User ID is required",
+  userId: Joi.string().optional().messages({
+    "string.empty": "User ID cannot be empty",
   }),
-  otp: Joi.string().min(4).max(10).required().messages({
+  email: emailField().optional(),
+  otp: Joi.string().length(6).required().messages({
     "any.required": "OTP is required",
-    "string.min": "OTP must be at least 4 digits",
-    "string.max": "OTP must not exceed 10 digits",
+    "string.length": "OTP must be exactly 6 digits",
   }),
-});
+})
+  .or("userId", "email")
+  .messages({
+    "object.missing": "Either userId or email is required to verify OTP",
+  });
+
+export const resendOtpSchema = Joi.object({
+  userId: Joi.string().optional().messages({
+    "string.empty": "User ID cannot be empty",
+  }),
+  email: emailField().optional(),
+  purpose: Joi.string().valid("verification", "password_reset").optional().messages({
+    "any.only": "Purpose must be either 'verification' or 'password_reset'",
+  }),
+})
+  .or("userId", "email")
+  .messages({
+    "object.missing": "Either userId or email is required to resend OTP",
+  });
 
 export const loginSchema = Joi.object({
   email: emailField(),

@@ -1,8 +1,21 @@
-import Boom from "@hapi/boom";
+import { OnboardingValidator } from "./validate";
 import { User } from "../../models/User";
 import { Child } from "../../models/Child";
 import { IStep1ParentPayload, IStep2ChildPayload } from "../../interfaces/onboarding.interface";
-import { findUserById, findUserOrThrow } from "../../repositories/user.repository";
+/**
+ * Finds a user by primary key ID.
+ */
+export const findUserById = async (userId: string): Promise<User | null> => {
+  return (await User.findByPk(userId)) as User | null;
+};
+
+/**
+ * Finds a user by primary key ID or throws a 404 Boom error.
+ */
+export const findUserOrThrow = async (userId: string): Promise<User> => {
+  const user = await findUserById(userId);
+  return OnboardingValidator.ensureUserExists(user);
+};
 
 /**
  * Updates parent profile details directly in the users table.
@@ -92,10 +105,7 @@ export const findChildForParentOrThrow = async (
   parentId: string,
 ): Promise<Child> => {
   const child = await findChildByIdAndParent(childId, parentId);
-  if (!child) {
-    throw Boom.notFound("Child not found or does not belong to the authenticated parent.");
-  }
-  return child;
+  return OnboardingValidator.ensureChildBelongsToParent(child);
 };
 
 /**

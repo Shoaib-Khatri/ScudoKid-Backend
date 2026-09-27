@@ -5,6 +5,35 @@ import { ChildService } from "./child.service";
 import { IDeviceProfileUploadPayload } from "../../interfaces/device.interface";
 
 /**
+ * Parent (or admin) retrieves every child info with attached device profiles,
+ * battery telemetry, and monitoring capabilities.
+ */
+export const getAllChildrenHandler = asyncHandler(
+  async (req: Request, res: Response): Promise<void> => {
+    const parentId = req.user!.id;
+    const userRole = req.user?.role;
+
+    const result = await ChildService.getAllChildren(parentId, userRole);
+
+    respond(res, result);
+  },
+);
+
+/**
+ * Parent retrieves complete info for a specific child.
+ */
+export const getChildByIdHandler = asyncHandler(
+  async (req: Request, res: Response): Promise<void> => {
+    const parentId = req.user!.id;
+    const { childId } = req.params;
+
+    const result = await ChildService.getChildById(parentId, childId);
+
+    respond(res, result);
+  },
+);
+
+/**
  * Child device uploads its current profile + permission snapshot.
  */
 export const uploadDeviceProfileHandler = asyncHandler(

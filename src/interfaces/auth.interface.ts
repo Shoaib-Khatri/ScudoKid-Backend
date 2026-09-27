@@ -7,8 +7,15 @@ export interface IRegisterPayload {
 }
 
 export interface IVerifyOtpPayload {
-  userId: string;
+  userId?: string;
+  email?: string;
   otp: string;
+}
+
+export interface IResendOtpPayload {
+  userId?: string;
+  email?: string;
+  purpose?: "verification" | "password_reset";
 }
 
 export interface ILoginPayload {

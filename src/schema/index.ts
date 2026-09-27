@@ -2,6 +2,7 @@ import Joi from "joi";
 import {
   registerSchema,
   verifyOtpSchema,
+  resendOtpSchema,
   loginSchema,
   forgotPasswordSchema,
   setNewPasswordSchema,
@@ -12,6 +13,7 @@ import { initiatePairingSchema, confirmPairingSchema, unpairChildSchema } from "
 import {
   upsertDeviceProfileSchema,
   getChildDeviceProfileSchema,
+  getChildByIdSchema,
 } from "./child.schema";
 
 /**
@@ -24,6 +26,9 @@ export const routeValidators: Record<string, Record<string, Joi.Schema>> = {
   },
   "/auth/verify-otp": {
     POST: verifyOtpSchema,
+  },
+  "/auth/resend-otp": {
+    POST: resendOtpSchema,
   },
   "/auth/login": {
     POST: loginSchema,
@@ -57,12 +62,18 @@ export const routeValidators: Record<string, Record<string, Joi.Schema>> = {
     POST: unpairChildSchema,
   },
 
-  // Child device telemetry routes
+  // Child device telemetry and info routes
+  "/child/all": {
+    GET: Joi.object().unknown(true),
+  },
   "/child/device/profile": {
     POST: upsertDeviceProfileSchema,
   },
   "/child/:childId/profile": {
     GET: getChildDeviceProfileSchema,
+  },
+  "/child/:childId": {
+    GET: getChildByIdSchema,
   },
 };
 

@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
   register,
   verifyOtp,
+  resendOtp,
   login,
   forgotPassword,
   setNewPassword,
@@ -14,8 +15,11 @@ const router = Router();
 // Register with email, password, and role
 router.post("/register", register);
 
-// Verify OTP with userId and otp
+// Verify OTP with userId/email and otp
 router.post("/verify-otp", verifyOtp);
+
+// Resend OTP with email or userId
+router.post("/resend-otp", resendOtp);
 
 // Login with email and password (no OTP required)
 router.post("/login", login);

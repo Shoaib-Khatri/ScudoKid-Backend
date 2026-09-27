@@ -24,6 +24,25 @@ export const AuthValidator = {
   },
 
   /**
+   * Asserts that a user exists for resending OTP and returns the non-null user.
+   */
+  ensureResendUserExists<T>(user: T | null | undefined): T {
+    if (!user) {
+      throw Boom.notFound("No account found with the provided details.");
+    }
+    return user;
+  },
+
+  /**
+   * Ensures the user account is not already verified when requesting a verification OTP.
+   */
+  ensureAccountNotVerified(isVerified: boolean, purpose: string): void {
+    if (isVerified && purpose === "verification") {
+      throw Boom.badRequest("Account is already verified. Please sign in.");
+    }
+  },
+
+  /**
    * Asserts that an active OTP session exists and returns the non-null session.
    */
   ensureOtpSessionExists<T>(session: T | null | undefined): T {

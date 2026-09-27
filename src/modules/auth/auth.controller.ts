@@ -6,6 +6,7 @@ import { extractClientInfo } from "../../helpers/auth";
 import {
   IRegisterPayload,
   IVerifyOtpPayload,
+  IResendOtpPayload,
   ILoginPayload,
   IForgotPasswordPayload,
   ISetNewPasswordPayload,
@@ -27,10 +28,23 @@ export const register = asyncHandler(async (req: Request, res: Response): Promis
 export const verifyOtp = asyncHandler(async (req: Request, res: Response): Promise<void> => {
   const payload: IVerifyOtpPayload = {
     userId: req.body.userId,
+    email: req.body.email,
     otp: req.body.otp,
   };
   const clientInfo = extractClientInfo(req);
   const result = await AuthService.verifyOtp(payload, clientInfo);
+
+  respond(res, result);
+});
+
+export const resendOtp = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+  const payload: IResendOtpPayload = {
+    userId: req.body.userId,
+    email: req.body.email,
+    purpose: req.body.purpose,
+  };
+  const clientInfo = extractClientInfo(req);
+  const result = await AuthService.resendOtp(payload, clientInfo);
 
   respond(res, result);
 });

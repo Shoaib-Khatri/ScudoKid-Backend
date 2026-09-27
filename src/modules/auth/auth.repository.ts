@@ -1,16 +1,34 @@
+import { Op } from "sequelize";
 import { User, Role, UserSession } from "../../models";
 import { IUserSessionCreationAttributes, RoleType } from "../../interfaces/user.interface";
-import { findUserWithRoleById } from "../../repositories/user.repository";
 
 /**
- * Finds a user by their email address, including role.
+ * Finds a user by their email address, including role (case-insensitive and trimmed).
  */
 export const findUserByEmail = async (email: string): Promise<User | null> => {
+  const cleanEmail = (email || "").trim().toLowerCase();
+  if (!cleanEmail) return null;
+
   return (await User.findOne({
-    where: { email },
+    where: {
+      email: {
+        [Op.iLike]: cleanEmail,
+      },
+    },
     include: [{ model: Role, as: "role" }],
   })) as User | null;
 };
+
+/**
+ * Finds a user by their ID, including their role association.
+ */
+export const findUserById = async (userId: string): Promise<User | null> => {
+  return (await User.findByPk(userId, {
+    include: [{ model: Role, as: "role" }],
+  })) as User | null;
+};
+
+export const findUserWithRoleById = findUserById;
 
 /**
  * Finds a role by its name.
@@ -20,14 +38,18 @@ export const findRoleByName = async (name: RoleType | string): Promise<Role | nu
 };
 
 /**
- * Creates a new user record.
+ * Creates a new user record with normalized email.
  */
 export const createRegisteredUser = async (data: {
   email: string;
   password: string;
   roleId?: number;
 }): Promise<User> => {
-  return (await User.create(data as any)) as User;
+  const cleanEmail = (data.email || "").trim().toLowerCase();
+  return (await User.create({
+    ...data,
+    email: cleanEmail,
+  } as any)) as User;
 };
 
 /**
@@ -100,7 +122,7 @@ export const invalidateAllSessions = async (userId: string): Promise<void> => {
 // Function-based repository object export
 export const AuthRepository = {
   findByEmail: findUserByEmail,
-  findById: findUserWithRoleById,
+  findById: findUserById,
   findRoleByName,
   create: createRegisteredUser,
   updatePassword: updateUserPassword,

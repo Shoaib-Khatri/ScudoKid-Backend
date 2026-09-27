@@ -1,5 +1,5 @@
-import Boom from "@hapi/boom";
 import { OnboardingRepository } from "./onboarding.repository";
+import { OnboardingValidator } from "./validate";
 import { ChildInstance } from "../../models/Child";
 import {
   IStep1ParentPayload,
@@ -8,11 +8,15 @@ import {
   IOnboardingStatusResponse,
 } from "../../interfaces/onboarding.interface";
 import { IPairingCodeResponse } from "../../interfaces/pairing.interface";
-import { generatePairingCode, generateQrCodeDataUrl } from "../../helpers/pairing";
-import { isExpired, remainingSeconds } from "../../helpers/time";
+import {
+  generatePairingCode,
+  generateQrCodeDataUrl,
+  isExpired,
+  remainingSeconds,
+  toSafeUser,
+} from "../../helpers/auth";
 import { PAIRING_CODE_TTL_MS, PAIRING_CODE_TTL_SECONDS } from "../../constant/pairing";
 import { ONBOARDING_STEP } from "../../constant/onboarding";
-import { toSafeUser } from "../../helpers/auth";
 
 /**
  * Step 1: Save parent profile details directly to user record and advance step to 2.
@@ -48,9 +52,7 @@ export const saveStep2 = async (
   const user = await OnboardingRepository.findUserOrThrow(userId);
 
   // Verify parent has submitted Step 1 details (phoneNo, relationship, etc.)
-  if (!user.phoneNo || !user.relationship) {
-    throw Boom.badRequest("Please complete Step 1 (Parent Details) before adding child details.");
-  }
+  OnboardingValidator.ensureStep1Completed(user);
 
   // 1. Create Child record linked to parent user
   const child = await OnboardingRepository.createChild(userId, payload);
@@ -72,10 +74,9 @@ export const saveStep2 = async (
  * Get current onboarding status, step index, parent details, and registered children.
  */
 export const getStatus = async (userId: string): Promise<IOnboardingStatusResponse> => {
-  const user = await OnboardingRepository.getUserWithChildren(userId);
-  if (!user) {
-    throw Boom.notFound("User not found");
-  }
+  const user = OnboardingValidator.ensureUserExists(
+    await OnboardingRepository.getUserWithChildren(userId),
+  );
 
   return {
     currentStep: user.onboardingStep || 1,
@@ -175,9 +176,7 @@ export const regenerateChildPairingCode = async (
 ): Promise<IPairingCodeResponse> => {
   const child = await OnboardingRepository.findChildForParentOrThrow(childId, parentId);
 
-  if (child.isLinked) {
-    throw Boom.badRequest("Child device is already linked. Code regeneration is not applicable.");
-  }
+  OnboardingValidator.ensureChildDeviceNotLinked(child.isLinked);
 
   const code = generatePairingCode();
   const expiresAt = new Date(Date.now() + PAIRING_CODE_TTL_MS);
