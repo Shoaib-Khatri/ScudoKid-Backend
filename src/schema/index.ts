@@ -8,7 +8,11 @@ import {
   setNewPasswordSchema,
   changePasswordSchema,
 } from "./auth.schema";
-import { parentOnboardingSchema, childOnboardingSchema } from "./onboarding.schema";
+import {
+  parentOnboardingSchema,
+  childOnboardingSchema,
+  childDeviceParamSchema,
+} from "./onboarding.schema";
 import { initiatePairingSchema, confirmPairingSchema, unpairChildSchema } from "./pairing.schema";
 import { getChildByIdSchema } from "./child.schema";
 import {
@@ -18,6 +22,7 @@ import {
   getChildPermissionsSchema,
 } from "./device.schema";
 import { syncInstalledAppsSchema, getChildInstalledAppsSchema } from "./app.schema";
+import { getParentProfileSchema } from "./parent.schema";
 
 export const routeValidators: Record<string, Record<string, Joi.Schema>> = {
   // Auth routes
@@ -49,6 +54,12 @@ export const routeValidators: Record<string, Record<string, Joi.Schema>> = {
   },
   "/onboarding/step-2": {
     POST: childOnboardingSchema,
+  },
+  "/onboarding/child/:childId/device": {
+    GET: childDeviceParamSchema,
+  },
+  "/onboarding/child/:childId/regenerate-code": {
+    POST: childDeviceParamSchema,
   },
 
   // Device Pairing routes
@@ -96,6 +107,11 @@ export const routeValidators: Record<string, Record<string, Joi.Schema>> = {
   "/apps/:childId": {
     GET: getChildInstalledAppsSchema,
   },
+
+  // Parent profile routes
+  "/parent/profile": {
+    GET: getParentProfileSchema,
+  },
 };
 
 export * from "./auth.schema";
@@ -104,3 +120,4 @@ export * from "./pairing.schema";
 export * from "./child.schema";
 export * from "./device.schema";
 export * from "./app.schema";
+export * from "./parent.schema";

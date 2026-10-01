@@ -31,6 +31,8 @@ export const uploadDeviceProfileHandler = asyncHandler(
       timezone: req.body.timezone,
       language: req.body.language,
       carrier: req.body.carrier,
+      simState: req.body.simState,
+      airplaneModeOn: req.body.airplaneModeOn,
       uptimeSeconds: req.body.uptimeSeconds,
       lastBootTime: req.body.lastBootTime,
       permissions: req.body.permissions,

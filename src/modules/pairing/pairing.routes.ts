@@ -4,7 +4,7 @@ import {
   confirmPairingHandler,
   unpairChildHandler,
 } from "./pairing.controller";
-import { authMiddleware } from "../../middleware/auth.middleware";
+import { authMiddleware, authorizeRoles, UserRoles } from "../../middleware/auth.middleware";
 
 const router = Router();
 
@@ -15,6 +15,11 @@ router.post("/initiate", initiatePairingHandler);
 router.post("/confirm", confirmPairingHandler);
 
 // 3. Parent unlinks a child's paired device
-router.post("/child/:childId/unpair", authMiddleware, unpairChildHandler);
+router.post(
+  "/child/:childId/unpair",
+  authMiddleware,
+  authorizeRoles([UserRoles.PARENT]),
+  unpairChildHandler,
+);
 
 export default router;

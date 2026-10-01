@@ -104,6 +104,7 @@ export const findChildForParentOrThrow = async (
   childId: string,
   parentId: string,
 ): Promise<Child> => {
+  OnboardingValidator.ensureValidUuid(childId, "Child ID");
   const child = await findChildByIdAndParent(childId, parentId);
   return OnboardingValidator.ensureChildBelongsToParent(child);
 };

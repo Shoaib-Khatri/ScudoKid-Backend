@@ -65,6 +65,8 @@ export const saveStep2 = async (
     step: 2,
     nextStep,
     isOnboarded: true,
+    id: child.id,
+    childId: child.id,
     child: child.toJSON(),
     message: "Child details saved successfully. Initial onboarding completed.",
   };

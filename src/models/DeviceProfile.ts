@@ -124,10 +124,19 @@ export const defineDeviceProfile = (
         type: DataTypes.STRING(100),
         allowNull: true,
       },
+      simState: {
+        type: DataTypes.STRING(50),
+        allowNull: true,
+      },
+      airplaneModeOn: {
+        type: DataTypes.BOOLEAN,
+        allowNull: true,
+      },
       uptimeSeconds: {
         type: DataTypes.BIGINT,
         allowNull: true,
       },
+
       lastBootTime: {
         type: DataTypes.DATE,
         allowNull: true,

@@ -7,22 +7,18 @@ import { RoleType } from "./interfaces/user.interface";
 export const defaultRoles: Array<{
   id: number;
   name: RoleType;
-  description: string;
 }> = [
   {
     id: 1,
     name: "parent",
-    description: "Parent account with full control over linked child accounts",
   },
   {
     id: 2,
     name: "child",
-    description: "Child account with protective monitoring and parental supervision",
   },
   {
     id: 3,
     name: "admin",
-    description: "Platform administrator with management and monitoring privileges",
   },
 ];
 
@@ -38,7 +34,6 @@ export const seedRoles = async (): Promise<void> => {
 
     if (!created && role.name !== roleData.name) {
       role.name = roleData.name;
-      role.description = roleData.description;
       await role.save();
     }
   }

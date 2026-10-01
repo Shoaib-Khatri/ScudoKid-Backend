@@ -3,7 +3,7 @@ import { OnboardingValidator } from "../onboarding/validate";
 import { ChildInstance } from "../../models/Child";
 import { deriveMonitoringCapability } from "../../helpers/auth";
 
-const formatChildWithProfile = (child: ChildInstance) => {
+export const formatChildWithProfile = (child: ChildInstance) => {
   const childJson = child.toJSON ? child.toJSON() : (child as any);
   const profile = childJson.deviceProfile;
   const permissions = profile?.permissions ?? {};

@@ -6,7 +6,6 @@ export type RoleType = "parent" | "child" | "admin";
 export interface IRoleAttributes {
   id: number;
   name: RoleType;
-  description?: string | null;
   createdAt?: Date;
   updatedAt?: Date;
 }

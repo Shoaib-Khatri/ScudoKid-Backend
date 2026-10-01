@@ -22,10 +22,6 @@ export const defineRole = (sequelizeInstance: Sequelize = sequelize): RoleModel 
         allowNull: false,
         unique: true,
       },
-      description: {
-        type: DataTypes.STRING(255),
-        allowNull: true,
-      },
     } as any,
     {
       tableName: "roles",

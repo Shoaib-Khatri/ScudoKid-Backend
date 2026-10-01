@@ -43,8 +43,17 @@
     {
       "name": "Device",
       "description": "Device profiles, permission snapshots, live status and real-time socket events"
+    },
+    {
+      "name": "Parent",
+      "description": "Parent profile management, account details, and registered family info"
+    },
+    {
+      "name": "Installed Apps",
+      "description": "Child device installed application inventory sync and parent monitoring"
     }
   ],
+
   "components": {
     "securitySchemes": {
       "bearerAuth": {
@@ -660,7 +669,18 @@
             "example": "en"
           },
           "carrier": {
-            "type": "string"
+            "type": "string",
+            "example": "Verizon"
+          },
+          "simState": {
+            "type": "string",
+            "example": "ready",
+            "description": "Current SIM card state (e.g. ready, absent, locked, unknown)"
+          },
+          "airplaneModeOn": {
+            "type": "boolean",
+            "example": false,
+            "description": "Whether device airplane mode is currently active"
           },
           "uptimeSeconds": {
             "type": "integer"
@@ -927,6 +947,303 @@
             }
           }
         ]
+      },
+      "ParentDetails": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "example": "Sarah Connor"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "parent@example.com"
+          },
+          "phoneNo": {
+            "type": "string",
+            "nullable": true,
+            "example": "+15551234567"
+          },
+          "country": {
+            "type": "string",
+            "nullable": true,
+            "example": "United States"
+          },
+          "city": {
+            "type": "string",
+            "nullable": true,
+            "example": "Los Angeles"
+          },
+          "relationship": {
+            "type": "string",
+            "nullable": true,
+            "example": "Mother"
+          },
+          "image": {
+            "type": "string",
+            "nullable": true,
+            "example": "/uploads/parent-avatar.png"
+          },
+          "role": {
+            "type": "string",
+            "example": "parent"
+          },
+          "roleId": {
+            "type": "integer",
+            "example": 1
+          },
+          "isVerified": {
+            "type": "boolean",
+            "example": true
+          },
+          "onboardingStep": {
+            "type": "integer",
+            "example": 3
+          },
+          "isOnboarded": {
+            "type": "boolean",
+            "example": true
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChildDetail"
+            }
+          },
+          "totalChildren": {
+            "type": "integer",
+            "example": 1
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "message": {
+            "type": "string",
+            "example": "Parent details retrieved successfully."
+          }
+        }
+      },
+      "InstalledApp": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+          },
+          "childId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "c8d2e3f4-5678-4321-9876-abcdef012345"
+          },
+          "packageName": {
+            "type": "string",
+            "example": "com.whatsapp"
+          },
+          "appName": {
+            "type": "string",
+            "example": "WhatsApp"
+          },
+          "versionName": {
+            "type": "string",
+            "nullable": true,
+            "example": "2.24.18.77"
+          },
+          "versionCode": {
+            "type": "integer",
+            "nullable": true,
+            "example": 241877
+          },
+          "icon": {
+            "type": "string",
+            "nullable": true,
+            "example": "https://cdn.example.com/icons/whatsapp.png"
+          },
+          "category": {
+            "type": "string",
+            "nullable": true,
+            "example": "Communication"
+          },
+          "isSystemApp": {
+            "type": "boolean",
+            "example": false
+          },
+          "installedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": "2026-09-01T12:00:00.000Z"
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-10-01T20:00:00.000Z"
+          },
+          "uninstalledAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": null
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-09-20T10:00:00.000Z"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-10-01T20:00:00.000Z"
+          }
+        },
+        "required": ["id", "childId", "packageName", "appName", "isSystemApp", "lastSeenAt"]
+      },
+      "InstalledAppInput": {
+        "type": "object",
+        "required": ["packageName", "appName"],
+        "properties": {
+          "packageName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "example": "com.whatsapp",
+            "description": "Android package name or iOS bundle identifier"
+          },
+          "appName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "example": "WhatsApp",
+            "description": "User-friendly application display name"
+          },
+          "versionName": {
+            "type": "string",
+            "maxLength": 50,
+            "nullable": true,
+            "example": "2.24.18.77",
+            "description": "App release/version string"
+          },
+          "versionCode": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true,
+            "example": 241877,
+            "description": "Numeric app build version code"
+          },
+          "icon": {
+            "type": "string",
+            "nullable": true,
+            "example": "data:image/png;base64,iVBORw0KGgo...",
+            "description": "Base64 data URI or CDN icon URL"
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 50,
+            "nullable": true,
+            "example": "Communication",
+            "description": "App category e.g. Game, Social, Education, Communication"
+          },
+          "isSystemApp": {
+            "type": "boolean",
+            "example": false,
+            "description": "Whether the app is a pre-installed OEM system app"
+          },
+          "installedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": "2026-09-01T12:00:00.000Z",
+            "description": "Initial installation timestamp from OS package manager"
+          }
+        }
+      },
+      "SyncInstalledAppsRequest": {
+        "type": "object",
+        "required": ["apps"],
+        "properties": {
+          "apps": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1000,
+            "description": "Full inventory list of installed applications on the child device",
+            "items": {
+              "$ref": "#/components/schemas/InstalledAppInput"
+            }
+          }
+        }
+      },
+      "SyncInstalledAppsResponse": {
+        "type": "object",
+        "properties": {
+          "childId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "c8d2e3f4-5678-4321-9876-abcdef012345"
+          },
+          "total": {
+            "type": "integer",
+            "example": 42,
+            "description": "Total valid apps received in this sync request"
+          },
+          "added": {
+            "type": "integer",
+            "example": 5,
+            "description": "Newly discovered applications inserted into database"
+          },
+          "updated": {
+            "type": "integer",
+            "example": 37,
+            "description": "Existing applications with refreshed versions or lastSeenAt"
+          },
+          "removed": {
+            "type": "integer",
+            "example": 2,
+            "description": "Previously recorded apps that are no longer installed on device"
+          },
+          "message": {
+            "type": "string",
+            "example": "Installed apps synced successfully."
+          }
+        },
+        "required": ["childId", "total", "added", "updated", "removed", "message"]
+      },
+      "InstalledAppsListResponse": {
+        "type": "object",
+        "properties": {
+          "childId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "c8d2e3f4-5678-4321-9876-abcdef012345"
+          },
+          "total": {
+            "type": "integer",
+            "example": 40,
+            "description": "Total number of currently installed active applications"
+          },
+          "apps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InstalledApp"
+            }
+          },
+          "message": {
+            "type": "string",
+            "example": "Installed apps retrieved successfully."
+          }
+        },
+        "required": ["childId", "total", "apps", "message"]
       }
     }
   },
@@ -2526,6 +2843,277 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Child not found or does not belong to authenticated parent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/parent/profile": {
+      "get": {
+        "tags": ["Parent"],
+        "summary": "Get Parent Details & Profile",
+        "description": "Retrieves the authenticated parent's full profile details (name, email, phone, city, country, relationship, avatar), account verification and onboarding status, and all registered children with live device telemetry (battery level, charging status, monitoring capabilities).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Parent profile and registered children retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ParentDetails"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - Missing or expired Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - Authenticated user is not a parent account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Parent account not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/apps/sync": {
+      "post": {
+        "tags": ["Installed Apps"],
+        "summary": "Sync Installed Applications",
+        "description": "Child device uploads its full inventory list of installed applications. The server reconciles the list against existing database records (detecting added, updated, and uninstalled applications) and broadcasts an 'apps:synced' summary event to the parent via Socket.IO.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncInstalledAppsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Installed applications synced and reconciled successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SyncInstalledAppsResponse"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error - Invalid application payload or empty apps list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - Missing or expired child device token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - Authenticated session is not a child device",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/apps": {
+      "get": {
+        "tags": ["Installed Apps"],
+        "summary": "Get Child's Own Installed Apps",
+        "description": "Child device retrieves its own recorded active installed applications list.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Installed applications retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/InstalledAppsListResponse"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - Missing or expired child device token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - Authenticated session is not a child device",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/apps/{childId}": {
+      "get": {
+        "tags": ["Installed Apps"],
+        "summary": "Get Child Installed Apps (Parent View)",
+        "description": "Authenticated parent retrieves the full inventory of active installed applications for one of their linked children.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "childId",
+            "in": "path",
+            "required": true,
+            "description": "UUID of the linked child",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "c8d2e3f4-5678-4321-9876-abcdef012345"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Installed applications retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/InstalledAppsListResponse"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (invalid childId UUID format)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - Missing or invalid Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - Authenticated user is not a parent account",
             "content": {
               "application/json": {
                 "schema": {

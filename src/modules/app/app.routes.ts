@@ -4,18 +4,18 @@ import {
   getInstalledAppsHandler,
   getChildInstalledAppsHandler,
 } from "./app.controller";
-import { authMiddleware } from "../../middleware/auth.middleware";
-import { childAuthMiddleware } from "../../middleware/child-auth.middleware";
+import { authMiddleware, authorizeRoles, UserRoles } from "../../middleware/auth.middleware";
 
 const router = Router();
 
 // Child device uploads its full installed-apps list (child JWT)
-router.post("/sync", childAuthMiddleware, syncInstalledAppsHandler);
+router.post("/sync", authMiddleware, authorizeRoles([UserRoles.CHILD]), syncInstalledAppsHandler);
 
 // Child device retrieves its own recorded installed apps (child JWT)
-router.get("/", childAuthMiddleware, getInstalledAppsHandler);
+router.get("/", authMiddleware, authorizeRoles([UserRoles.CHILD]), getInstalledAppsHandler);
 
 // Parent reads a child's installed apps (parent JWT)
-router.get("/:childId", authMiddleware, getChildInstalledAppsHandler);
+router.get("/:childId", authMiddleware, authorizeRoles([UserRoles.PARENT]), getChildInstalledAppsHandler);
 
 export default router;
+

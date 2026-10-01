@@ -7,7 +7,7 @@ declare global {
 
     interface Request {
       user?: import("../helpers/auth").IAuthenticatedUser;
-      child?: import("../middleware/child-auth.middleware").IChildContext;
+      child?: import("../middleware/auth.middleware").IChildContext;
     }
   }
 }

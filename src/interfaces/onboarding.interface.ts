@@ -55,6 +55,8 @@ export interface IOnboardingResponse {
   isOnboarded: boolean;
   user?: Partial<IUserAttributes> | null;
   child?: IChildAttributes | null;
+  id?: string;
+  childId?: string;
   message: string;
 }
 

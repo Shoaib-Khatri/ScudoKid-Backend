@@ -40,6 +40,8 @@ export interface IDeviceProfileAttributes {
   timezone?: string | null;
   language?: string | null;
   carrier?: string | null;
+  simState?: string | null;
+  airplaneModeOn?: boolean | null;
   uptimeSeconds?: number | null;
   lastBootTime?: Date | string | null;
   permissions?: IPermissionSnapshot | null;
@@ -73,6 +75,8 @@ export interface IDeviceProfileUploadPayload {
   timezone?: string;
   language?: string;
   carrier?: string;
+  simState?: string;
+  airplaneModeOn?: boolean;
   uptimeSeconds?: number;
   lastBootTime?: string;
   permissions?: IPermissionSnapshot;

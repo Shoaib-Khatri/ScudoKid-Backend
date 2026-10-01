@@ -1,10 +1,12 @@
 import { RoleType } from "../interfaces/user.interface";
 
-export const DEFAULT_ROLE: RoleType = "parent";
+export enum UserRoles {
+  PARENT = "parent",
+  CHILD = "child",
+  ADMIN = "admin",
+}
 
-/**
- * Resolves a user's role name, falling back to the default role when the
- * association wasn't loaded or is missing.
- */
+export const DEFAULT_ROLE: RoleType = UserRoles.PARENT;
+
 export const roleNameOf = (user: { role?: { name?: string } | null }): string =>
   user.role?.name || DEFAULT_ROLE;

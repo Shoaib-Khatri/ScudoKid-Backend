@@ -1,10 +1,10 @@
 import { Router } from "express";
 import { getAllChildrenHandler, getChildByIdHandler } from "./child.controller";
-import { authMiddleware } from "../../middleware/auth.middleware";
+import { authMiddleware, authorizeRoles, UserRoles } from "../../middleware/auth.middleware";
 
 const router = Router();
 
-router.get("/all", authMiddleware, getAllChildrenHandler);
-router.get("/:childId", authMiddleware, getChildByIdHandler);
+router.get("/all", authMiddleware, authorizeRoles([UserRoles.PARENT]), getAllChildrenHandler);
+router.get("/:childId", authMiddleware, authorizeRoles([UserRoles.PARENT]), getChildByIdHandler);
 
 export default router;

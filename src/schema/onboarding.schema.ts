@@ -34,3 +34,12 @@ export const childOnboardingSchema = Joi.object({
   phoneNo: phoneField(false),
   image: Joi.string().allow("", null).optional(),
 });
+
+export const childDeviceParamSchema = Joi.object({
+  childId: Joi.string().uuid().required().messages({
+    "string.guid": "Child ID must be a valid UUID",
+    "string.uuid": "Child ID must be a valid UUID",
+    "string.empty": "Child ID cannot be empty",
+    "any.required": "Child ID is required",
+  }),
+});

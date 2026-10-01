@@ -44,6 +44,8 @@ export const upsertDeviceProfileSchema = Joi.object({
   timezone: optionalString(50),
   language: optionalString(30),
   carrier: optionalString(100),
+  simState: optionalString(50),
+  airplaneModeOn: Joi.boolean().optional(),
   uptimeSeconds: Joi.number().integer().min(0).optional(),
   lastBootTime: Joi.date().iso().optional(),
   permissions: permissionsSchema,
