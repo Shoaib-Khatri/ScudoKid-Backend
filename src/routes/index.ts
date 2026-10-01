@@ -3,6 +3,8 @@ import authRoutes from "../modules/auth/auth.routes";
 import onboardingRoutes from "../modules/onboarding/onboarding.routes";
 import pairingRoutes from "../modules/pairing/pairing.routes";
 import childRoutes from "../modules/child/child.routes";
+import deviceRoutes from "../modules/device/device.routes";
+import appRoutes from "../modules/app/app.routes";
 import { validateRoute } from "../middleware/validate.middleware";
 
 const router = Router();
@@ -15,5 +17,7 @@ router.use("/auth", authRoutes);
 router.use("/onboarding", onboardingRoutes);
 router.use("/pairing", pairingRoutes);
 router.use("/child", childRoutes);
+router.use("/device", deviceRoutes);
+router.use("/apps", appRoutes);
 
 export default router;

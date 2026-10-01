@@ -107,3 +107,15 @@ export interface IDeviceProfileReadResponse {
   lastCapturedAt?: Date | null;
   message?: string;
 }
+
+export interface IDevicePermissionsUploadPayload {
+  permissions: IPermissionSnapshot;
+}
+
+export interface IDevicePermissionsResponse {
+  childId: string;
+  permissions: IPermissionSnapshot;
+  monitoring: IMonitoringReport;
+  lastCapturedAt?: Date | null;
+  message: string;
+}

@@ -1,0 +1,40 @@
+import { Request, Response } from "express";
+import { asyncHandler } from "../../helpers/asyncHandler";
+import { respond } from "../../helpers/response";
+import { AppService } from "./app.service";
+
+// Child device uploads its full installed-apps list (child JWT)
+export const syncInstalledAppsHandler = asyncHandler(
+  async (req: Request, res: Response): Promise<void> => {
+    const childId = req.child!.childId;
+    const parentId = req.child!.parentId;
+    const childName = req.child!.name;
+
+    const result = await AppService.syncInstalledApps(childId, parentId, childName, req.body.apps);
+
+    respond(res, result, 201);
+  },
+);
+
+// Child device retrieves its own recorded installed apps (child JWT)
+export const getInstalledAppsHandler = asyncHandler(
+  async (req: Request, res: Response): Promise<void> => {
+    const childId = req.child!.childId;
+
+    const result = await AppService.getInstalledApps(childId);
+
+    respond(res, result);
+  },
+);
+
+// Parent reads a child's installed apps (parent JWT)
+export const getChildInstalledAppsHandler = asyncHandler(
+  async (req: Request, res: Response): Promise<void> => {
+    const parentId = req.user!.id;
+    const { childId } = req.params;
+
+    const result = await AppService.getChildInstalledApps(parentId, childId);
+
+    respond(res, result);
+  },
+);

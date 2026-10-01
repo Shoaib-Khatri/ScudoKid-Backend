@@ -10,15 +10,15 @@ import {
 } from "./auth.schema";
 import { parentOnboardingSchema, childOnboardingSchema } from "./onboarding.schema";
 import { initiatePairingSchema, confirmPairingSchema, unpairChildSchema } from "./pairing.schema";
+import { getChildByIdSchema } from "./child.schema";
 import {
   upsertDeviceProfileSchema,
   getChildDeviceProfileSchema,
-  getChildByIdSchema,
-} from "./child.schema";
+  updateDevicePermissionsSchema,
+  getChildPermissionsSchema,
+} from "./device.schema";
+import { syncInstalledAppsSchema, getChildInstalledAppsSchema } from "./app.schema";
 
-/**
- * Route validator definitions organized by path and HTTP method.
- */
 export const routeValidators: Record<string, Record<string, Joi.Schema>> = {
   // Auth routes
   "/auth/register": {
@@ -62,18 +62,39 @@ export const routeValidators: Record<string, Record<string, Joi.Schema>> = {
     POST: unpairChildSchema,
   },
 
-  // Child device telemetry and info routes
+  // Child routes
   "/child/all": {
     GET: Joi.object().unknown(true),
   },
-  "/child/device/profile": {
-    POST: upsertDeviceProfileSchema,
-  },
-  "/child/:childId/profile": {
-    GET: getChildDeviceProfileSchema,
-  },
   "/child/:childId": {
     GET: getChildByIdSchema,
+  },
+
+  // Device routes
+  "/device/profile": {
+    POST: upsertDeviceProfileSchema,
+    GET: Joi.object().unknown(true),
+  },
+  "/device/permissions": {
+    POST: updateDevicePermissionsSchema,
+    GET: Joi.object().unknown(true),
+  },
+  "/device/:childId/profile": {
+    GET: getChildDeviceProfileSchema,
+  },
+  "/device/:childId/permissions": {
+    GET: getChildPermissionsSchema,
+  },
+
+  // Installed apps routes
+  "/apps/sync": {
+    POST: syncInstalledAppsSchema,
+  },
+  "/apps": {
+    GET: Joi.object().unknown(true),
+  },
+  "/apps/:childId": {
+    GET: getChildInstalledAppsSchema,
   },
 };
 
@@ -81,3 +102,5 @@ export * from "./auth.schema";
 export * from "./onboarding.schema";
 export * from "./pairing.schema";
 export * from "./child.schema";
+export * from "./device.schema";
+export * from "./app.schema";

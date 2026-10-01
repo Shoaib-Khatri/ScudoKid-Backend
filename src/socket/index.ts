@@ -2,16 +2,19 @@ import { Server as HttpServer } from "node:http";
 import { Socket, Server as SocketServer } from "socket.io";
 import { SOCKET_ROOMS } from "../constant/socket";
 import { resolveAuthenticatedUser } from "../helpers/auth";
+import { Child } from "../models/Child";
 import { logger } from "../config/logger";
-import { registerExampleHandlers } from "./handlers/example";
-import { SocketUser, socketHandshake } from "./handshake";
+import { registerDeviceSocketHandlers } from "./handlers/device.socket";
+import { registerAppSocketHandlers } from "./handlers/app.socket";
+import { SocketUser, SocketChild, socketHandshake } from "./handshake";
 
 let io: SocketServer;
 
 /**
- * Periodically re-checks every still-connected socket's user against the DB
- * (deactivated / session-revoked since they connected) and force-disconnects
- * them if the check fails. Handshake only runs once at connect time.
+ * Periodically re-checks every still-connected socket's user/child against
+ * the DB (deactivated account / unlinked device / session-revoked since they
+ * connected) and force-disconnects them if the check fails. Handshake only
+ * runs once at connect time.
  */
 const REVALIDATE_INTERVAL_MS = 5 * 60 * 1000;
 
@@ -19,8 +22,17 @@ const startPeriodicRevalidation = (server: SocketServer): NodeJS.Timeout => {
   const timer = setInterval(() => {
     for (const socket of server.sockets.sockets.values()) {
       const user = socket.data.user as SocketUser | undefined;
-      if (!user) continue;
-      resolveAuthenticatedUser(user.id).catch(() => socket.disconnect(true));
+      const child = socket.data.child as SocketChild | undefined;
+
+      if (user) {
+        resolveAuthenticatedUser(user.id).catch(() => socket.disconnect(true));
+      } else if (child) {
+        Child.findByPk(child.childId)
+          .then((record) => {
+            if (!record || !record.isLinked) socket.disconnect(true);
+          })
+          .catch(() => socket.disconnect(true));
+      }
     }
   }, REVALIDATE_INTERVAL_MS);
   if (typeof timer.unref === "function") {
@@ -64,14 +76,22 @@ export const initSocket = (httpServer: HttpServer): SocketServer => {
   // 2. Connection handler
   io.on("connection", (socket: Socket) => {
     const user = socket.data.user as SocketUser | undefined;
-    if (!user) return;
+    const child = socket.data.child as SocketChild | undefined;
 
-    // Every socket auto-joins its own user room — server code can target
-    // "notify user X" without tracking socket IDs
-    socket.join(SOCKET_ROOMS.user(user.id));
+    if (user) {
+      // Every authenticated parent/user socket auto-joins its own user room —
+      // server code can target "notify user X" without tracking socket IDs
+      socket.join(SOCKET_ROOMS.user(user.id));
+    } else if (child) {
+      // Child devices join their own device room for future direct-to-device pushes
+      socket.join(SOCKET_ROOMS.device(child.childId));
+    } else {
+      return;
+    }
 
     // Register feature event listeners
-    registerExampleHandlers(io, socket);
+    registerDeviceSocketHandlers(io, socket);
+    registerAppSocketHandlers(io, socket);
 
     socket.on("disconnect", () => {
       // Room cleanup is handled automatically by Socket.IO
