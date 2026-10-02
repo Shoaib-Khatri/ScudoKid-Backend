@@ -56,20 +56,12 @@ export const defineDeviceProfile = (
         type: DataTypes.STRING(30),
         allowNull: true,
       },
-      buildId: {
-        type: DataTypes.STRING(100),
-        allowNull: true,
-      },
       manufacturer: {
         type: DataTypes.STRING(100),
         allowNull: true,
       },
       model: {
         type: DataTypes.STRING(100),
-        allowNull: true,
-      },
-      hashedDeviceId: {
-        type: DataTypes.STRING(128),
         allowNull: true,
       },
       totalRam: {
@@ -84,16 +76,60 @@ export const defineDeviceProfile = (
         type: DataTypes.BIGINT,
         allowNull: true,
       },
-      screenResolution: {
-        type: DataTypes.STRING(30),
-        allowNull: true,
-      },
       batteryLevel: {
         type: DataTypes.INTEGER,
         allowNull: true,
       },
       isCharging: {
         type: DataTypes.BOOLEAN,
+        allowNull: true,
+      },
+      powerSource: {
+        type: DataTypes.STRING(20),
+        allowNull: true,
+      },
+      screenOn: {
+        type: DataTypes.BOOLEAN,
+        allowNull: true,
+      },
+      availableRam: {
+        type: DataTypes.BIGINT,
+        allowNull: true,
+      },
+      networkType: {
+        type: DataTypes.STRING(20),
+        allowNull: true,
+      },
+      networkStrength: {
+        type: DataTypes.INTEGER,
+        allowNull: true,
+      },
+      wifiSsid: {
+        type: DataTypes.STRING(64),
+        allowNull: true,
+      },
+      isVpnActive: {
+        type: DataTypes.BOOLEAN,
+        allowNull: true,
+      },
+      isGpsEnabled: {
+        type: DataTypes.BOOLEAN,
+        allowNull: true,
+      },
+      latitude: {
+        type: DataTypes.FLOAT,
+        allowNull: true,
+      },
+      longitude: {
+        type: DataTypes.FLOAT,
+        allowNull: true,
+      },
+      accuracy: {
+        type: DataTypes.FLOAT,
+        allowNull: true,
+      },
+      rawPayload: {
+        type: DataTypes.JSONB,
         allowNull: true,
       },
       isRooted: {
@@ -130,15 +166,6 @@ export const defineDeviceProfile = (
       },
       airplaneModeOn: {
         type: DataTypes.BOOLEAN,
-        allowNull: true,
-      },
-      uptimeSeconds: {
-        type: DataTypes.BIGINT,
-        allowNull: true,
-      },
-
-      lastBootTime: {
-        type: DataTypes.DATE,
         allowNull: true,
       },
       permissions: {

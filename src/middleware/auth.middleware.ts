@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import Boom from "@hapi/boom";
-import { verifyAccessToken, resolveAuthenticatedUser, IAuthenticatedUser } from "../helpers/auth";
+import { verifyAccessToken, resolveAuthenticatedUser } from "../helpers/auth";
 import { Child } from "../models/Child";
 import { CHILD_DEVICE_SESSION_PURPOSE } from "../constant/pairing";
 

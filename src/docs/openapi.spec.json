@@ -612,18 +612,11 @@
             "type": "string",
             "example": "34"
           },
-          "buildId": {
-            "type": "string"
-          },
           "manufacturer": {
             "type": "string"
           },
           "model": {
             "type": "string"
-          },
-          "hashedDeviceId": {
-            "type": "string",
-            "description": "Hashed device identifier (never a raw MAC/IMEI)"
           },
           "totalRam": {
             "type": "integer",
@@ -635,10 +628,6 @@
           "freeStorage": {
             "type": "integer"
           },
-          "screenResolution": {
-            "type": "string",
-            "example": "1080x2400"
-          },
           "batteryLevel": {
             "type": "integer",
             "minimum": 0,
@@ -647,6 +636,60 @@
           },
           "isCharging": {
             "type": "boolean"
+          },
+          "powerSource": {
+            "type": "string",
+            "example": "ac",
+            "description": "How the device is currently being powered (e.g. battery, ac, usb, wireless)"
+          },
+          "screenOn": {
+            "type": "boolean",
+            "description": "Whether the device screen is currently on"
+          },
+          "availableRam": {
+            "type": "integer",
+            "example": 2147483648,
+            "description": "Currently free RAM in bytes"
+          },
+          "networkType": {
+            "type": "string",
+            "example": "wifi",
+            "description": "Current network connection type (e.g. wifi, cellular, none)"
+          },
+          "networkStrength": {
+            "type": "integer",
+            "example": -65,
+            "description": "Signal strength in dBm"
+          },
+          "wifiSsid": {
+            "type": "string",
+            "example": "Home-Network"
+          },
+          "isVpnActive": {
+            "type": "boolean"
+          },
+          "isGpsEnabled": {
+            "type": "boolean"
+          },
+          "latitude": {
+            "type": "number",
+            "example": 24.8607,
+            "description": "Current latitude, -90 to 90"
+          },
+          "longitude": {
+            "type": "number",
+            "example": 67.0011,
+            "description": "Current longitude, -180 to 180"
+          },
+          "accuracy": {
+            "type": "number",
+            "example": 12.5,
+            "description": "GPS accuracy radius in meters"
+          },
+          "rawPayload": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Optional raw device payload for fields not yet promoted to typed columns"
           },
           "isRooted": {
             "type": "boolean"
@@ -681,13 +724,6 @@
             "type": "boolean",
             "example": false,
             "description": "Whether device airplane mode is currently active"
-          },
-          "uptimeSeconds": {
-            "type": "integer"
-          },
-          "lastBootTime": {
-            "type": "string",
-            "format": "date-time"
           },
           "permissions": {
             "type": "object",

@@ -1,28 +1,96 @@
 import { DeviceRepository } from "./device.repository";
 import { OnboardingRepository } from "../onboarding/onboarding.repository";
 import { deriveMonitoringCapability } from "../../helpers/auth";
-import { DEVICE_PROFILE_STALE_AFTER_MS } from "../../constant/device";
+import {
+  DEVICE_PROFILE_STALE_AFTER_MS,
+  DEVICE_TELEMETRY_MIN_INTERVAL_MS,
+  DEVICE_TELEMETRY_EMIT_INTERVAL_MS,
+  DEVICE_TELEMETRY_DELTA_FIELDS,
+} from "../../constant/device";
 import {
   emitDevicePermissionsUpdated,
   emitDeviceProfileUpdated,
 } from "../../socket/handlers/device.socket";
 import {
   IDevicePermissionsResponse,
+  IDeviceProfileAttributes,
   IDeviceProfileReadResponse,
   IDeviceProfileUploadPayload,
   IDeviceProfileUploadResponse,
   IPermissionSnapshot,
 } from "../../interfaces/device.interface";
 
+type DeltaSnapshot = Record<(typeof DEVICE_TELEMETRY_DELTA_FIELDS)[number], unknown>;
+
+interface TelemetryCacheEntry {
+  lastWriteAt: number;
+  lastEmitAt: number;
+  lastCapturedAt: Date;
+  delta: DeltaSnapshot;
+}
+
+/**
+ * Process-local throttle state for telemetry writes/emits, keyed by childId.
+ * Sockets (and therefore the devices reporting through them) are already
+ * pinned to a single server instance in this codebase, so in-memory state
+ * is sufficient — no Redis/shared-cache needed for this.
+ */
+const telemetryCache = new Map<string, TelemetryCacheEntry>();
+
+const buildDeltaSnapshot = (profile: Partial<IDeviceProfileAttributes> | null): DeltaSnapshot => {
+  const snapshot = {} as DeltaSnapshot;
+  for (const field of DEVICE_TELEMETRY_DELTA_FIELDS) {
+    snapshot[field] = profile?.[field] ?? null;
+  }
+  return snapshot;
+};
+
+const hasDelta = (previous: DeltaSnapshot, next: DeltaSnapshot): boolean =>
+  DEVICE_TELEMETRY_DELTA_FIELDS.some((field) => previous[field] !== next[field]);
+
+/**
+ * Upserts the child's current-status device profile (battery, network, GPS,
+ * etc). Shared by both the REST upload endpoint and the live `device:telemetry`
+ * socket event — same business rules regardless of channel:
+ *   - Writes faster than DEVICE_TELEMETRY_MIN_INTERVAL_MS per child are
+ *     acknowledged but skipped, protecting the row from excessive UPDATE churn.
+ *   - The parent is only pushed a real-time update on a meaningful field
+ *     change or after DEVICE_TELEMETRY_EMIT_INTERVAL_MS of silence, not on
+ *     every single accepted write — avoids flooding the parent UI/socket.
+ */
 export const uploadDeviceProfile = async (
   childId: string,
   payload: IDeviceProfileUploadPayload,
   parentId?: string,
 ): Promise<IDeviceProfileUploadResponse> => {
+  const now = Date.now();
+  const cached = telemetryCache.get(childId);
+
+  if (cached && now - cached.lastWriteAt < DEVICE_TELEMETRY_MIN_INTERVAL_MS) {
+    return {
+      childId,
+      lastCapturedAt: cached.lastCapturedAt,
+      message: "Report received; most recent update is still fresh, no write needed.",
+    };
+  }
+
   const profile = await DeviceRepository.upsertDeviceProfile(childId, payload);
   const lastCapturedAt = profile?.lastCapturedAt ?? new Date();
 
-  if (parentId) {
+  const delta = buildDeltaSnapshot(profile);
+  const shouldEmit =
+    !cached ||
+    hasDelta(cached.delta, delta) ||
+    now - cached.lastEmitAt >= DEVICE_TELEMETRY_EMIT_INTERVAL_MS;
+
+  telemetryCache.set(childId, {
+    lastWriteAt: now,
+    lastEmitAt: shouldEmit ? now : (cached?.lastEmitAt ?? now),
+    lastCapturedAt,
+    delta,
+  });
+
+  if (parentId && shouldEmit) {
     emitDeviceProfileUpdated(parentId, {
       childId,
       lastCapturedAt,

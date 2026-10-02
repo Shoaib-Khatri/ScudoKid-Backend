@@ -1,5 +1,3 @@
-import { IChildAttributes } from "./onboarding.interface";
-
 export interface IParentDetailsResponse {
   id: string;
   name: string | null;
