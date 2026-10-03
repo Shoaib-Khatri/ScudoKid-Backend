@@ -4,7 +4,13 @@ import cors, { CorsOptions } from "cors";
 import Boom from "@hapi/boom";
 
 const CORS_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
-const CORS_ALLOWED_HEADERS = ["Content-Type", "Authorization", "X-Requested-With"];
+const CORS_ALLOWED_HEADERS = [
+  "Content-Type",
+  "Authorization",
+  "X-Requested-With",
+  "X-CSRF-Token",
+  "x-csrf-token",
+];
 
 const parseAllowedOrigins = (raw: string): string[] => {
   const trimmed = raw.trim();
@@ -34,9 +40,6 @@ const corsOptions: CorsOptions = {
   credentials: true,
 };
 
-/**
- * Applies Security Headers (Helmet), CORS policy, and Express Body Parsers
- */
 export const applySecurityMiddlewares = (app: Application): void => {
   app.use(helmet(helmetOptions));
   app.use(cors(corsOptions));

@@ -53,7 +53,6 @@
       "description": "Child device installed application inventory sync and parent monitoring"
     }
   ],
-
   "components": {
     "securitySchemes": {
       "bearerAuth": {
@@ -61,6 +60,12 @@
         "scheme": "bearer",
         "bearerFormat": "JWT",
         "description": "Standard JWT Bearer token obtained via `/api/v1/auth/verify-otp` or `/api/v1/auth/login`."
+      },
+      "csrfTokenAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-csrf-token",
+        "description": "Pre-shared CSRF open token required on all open unauthenticated endpoints (header: x-csrf-token)."
       }
     },
     "schemas": {
@@ -76,7 +81,10 @@
             "example": "success"
           }
         },
-        "required": ["status", "message"]
+        "required": [
+          "status",
+          "message"
+        ]
       },
       "ErrorMeta": {
         "type": "object",
@@ -90,7 +98,10 @@
             "example": "Validation error"
           }
         },
-        "required": ["status", "message"]
+        "required": [
+          "status",
+          "message"
+        ]
       },
       "ValidationErrorItem": {
         "type": "object",
@@ -131,7 +142,10 @@
             }
           }
         },
-        "required": ["meta", "error"]
+        "required": [
+          "meta",
+          "error"
+        ]
       },
       "User": {
         "type": "object",
@@ -230,7 +244,11 @@
           },
           "gender": {
             "type": "string",
-            "enum": ["male", "female", "other"],
+            "enum": [
+              "male",
+              "female",
+              "other"
+            ],
             "example": "male"
           },
           "phoneNo": {
@@ -329,7 +347,9 @@
       },
       "PairingInitiateRequest": {
         "type": "object",
-        "required": ["code"],
+        "required": [
+          "code"
+        ],
         "properties": {
           "code": {
             "type": "string",
@@ -353,7 +373,10 @@
       },
       "PairingConfirmRequest": {
         "type": "object",
-        "required": ["code", "pairingToken"],
+        "required": [
+          "code",
+          "pairingToken"
+        ],
         "properties": {
           "code": {
             "type": "string",
@@ -394,7 +417,11 @@
       },
       "RegisterRequest": {
         "type": "object",
-        "required": ["email", "password", "role"],
+        "required": [
+          "email",
+          "password",
+          "role"
+        ],
         "properties": {
           "email": {
             "type": "string",
@@ -410,14 +437,21 @@
           },
           "role": {
             "type": "string",
-            "enum": ["parent", "child", "admin"],
+            "enum": [
+              "parent",
+              "child",
+              "admin"
+            ],
             "example": "parent"
           }
         }
       },
       "VerifyOtpRequest": {
         "type": "object",
-        "required": ["userId", "otp"],
+        "required": [
+          "userId",
+          "otp"
+        ],
         "properties": {
           "userId": {
             "type": "string",
@@ -450,7 +484,10 @@
           },
           "purpose": {
             "type": "string",
-            "enum": ["verification", "password_reset"],
+            "enum": [
+              "verification",
+              "password_reset"
+            ],
             "example": "verification",
             "description": "Optional OTP purpose. Defaults to user's latest session purpose or 'verification'."
           }
@@ -458,7 +495,10 @@
       },
       "LoginRequest": {
         "type": "object",
-        "required": ["email", "password"],
+        "required": [
+          "email",
+          "password"
+        ],
         "properties": {
           "email": {
             "type": "string",
@@ -474,7 +514,9 @@
       },
       "ForgotPasswordRequest": {
         "type": "object",
-        "required": ["email"],
+        "required": [
+          "email"
+        ],
         "properties": {
           "email": {
             "type": "string",
@@ -485,7 +527,9 @@
       },
       "SetNewPasswordRequest": {
         "type": "object",
-        "required": ["password"],
+        "required": [
+          "password"
+        ],
         "properties": {
           "password": {
             "type": "string",
@@ -498,7 +542,10 @@
       },
       "ChangePasswordRequest": {
         "type": "object",
-        "required": ["oldPassword", "newPassword"],
+        "required": [
+          "oldPassword",
+          "newPassword"
+        ],
         "properties": {
           "oldPassword": {
             "type": "string",
@@ -516,7 +563,13 @@
       },
       "Step1ParentRequest": {
         "type": "object",
-        "required": ["parentName", "phoneNo", "country", "city", "relationship"],
+        "required": [
+          "parentName",
+          "phoneNo",
+          "country",
+          "city",
+          "relationship"
+        ],
         "properties": {
           "parentName": {
             "type": "string",
@@ -558,7 +611,11 @@
       },
       "Step2ChildRequest": {
         "type": "object",
-        "required": ["childName", "dob", "gender"],
+        "required": [
+          "childName",
+          "dob",
+          "gender"
+        ],
         "properties": {
           "childName": {
             "type": "string",
@@ -574,7 +631,11 @@
           },
           "gender": {
             "type": "string",
-            "enum": ["male", "female", "other"],
+            "enum": [
+              "male",
+              "female",
+              "other"
+            ],
             "example": "male"
           },
           "phoneNo": {
@@ -596,7 +657,10 @@
         "properties": {
           "purpose": {
             "type": "string",
-            "enum": ["android", "ios"],
+            "enum": [
+              "android",
+              "ios"
+            ],
             "example": "android"
           },
           "os": {
@@ -732,7 +796,12 @@
               "properties": {
                 "status": {
                   "type": "string",
-                  "enum": ["granted", "denied", "revoked", "not_requested"]
+                  "enum": [
+                    "granted",
+                    "denied",
+                    "revoked",
+                    "not_requested"
+                  ]
                 },
                 "updatedAt": {
                   "type": "string",
@@ -759,7 +828,11 @@
           },
           "status": {
             "type": "string",
-            "enum": ["available", "degraded", "unavailable"],
+            "enum": [
+              "available",
+              "degraded",
+              "unavailable"
+            ],
             "description": "degraded = partially missing (e.g. no background location). unavailable = a critical permission is denied/revoked."
           },
           "requiredPermission": {
@@ -808,7 +881,12 @@
               "properties": {
                 "status": {
                   "type": "string",
-                  "enum": ["granted", "denied", "revoked", "not_requested"]
+                  "enum": [
+                    "granted",
+                    "denied",
+                    "revoked",
+                    "not_requested"
+                  ]
                 },
                 "updatedAt": {
                   "type": "string",
@@ -847,7 +925,9 @@
       },
       "DevicePermissionsUploadRequest": {
         "type": "object",
-        "required": ["permissions"],
+        "required": [
+          "permissions"
+        ],
         "properties": {
           "permissions": {
             "type": "object",
@@ -855,11 +935,18 @@
               "oneOf": [
                 {
                   "type": "object",
-                  "required": ["status"],
+                  "required": [
+                    "status"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["granted", "denied", "revoked", "not_requested"]
+                      "enum": [
+                        "granted",
+                        "denied",
+                        "revoked",
+                        "not_requested"
+                      ]
                     },
                     "updatedAt": {
                       "type": "string",
@@ -869,7 +956,12 @@
                 },
                 {
                   "type": "string",
-                  "enum": ["granted", "denied", "revoked", "not_requested"]
+                  "enum": [
+                    "granted",
+                    "denied",
+                    "revoked",
+                    "not_requested"
+                  ]
                 }
               ]
             },
@@ -899,7 +991,12 @@
               "properties": {
                 "status": {
                   "type": "string",
-                  "enum": ["granted", "denied", "revoked", "not_requested"]
+                  "enum": [
+                    "granted",
+                    "denied",
+                    "revoked",
+                    "not_requested"
+                  ]
                 },
                 "updatedAt": {
                   "type": "string",
@@ -1144,11 +1241,21 @@
             "example": "2026-10-01T20:00:00.000Z"
           }
         },
-        "required": ["id", "childId", "packageName", "appName", "isSystemApp", "lastSeenAt"]
+        "required": [
+          "id",
+          "childId",
+          "packageName",
+          "appName",
+          "isSystemApp",
+          "lastSeenAt"
+        ]
       },
       "InstalledAppInput": {
         "type": "object",
-        "required": ["packageName", "appName"],
+        "required": [
+          "packageName",
+          "appName"
+        ],
         "properties": {
           "packageName": {
             "type": "string",
@@ -1207,7 +1314,9 @@
       },
       "SyncInstalledAppsRequest": {
         "type": "object",
-        "required": ["apps"],
+        "required": [
+          "apps"
+        ],
         "properties": {
           "apps": {
             "type": "array",
@@ -1253,7 +1362,14 @@
             "example": "Installed apps synced successfully."
           }
         },
-        "required": ["childId", "total", "added", "updated", "removed", "message"]
+        "required": [
+          "childId",
+          "total",
+          "added",
+          "updated",
+          "removed",
+          "message"
+        ]
       },
       "InstalledAppsListResponse": {
         "type": "object",
@@ -1279,14 +1395,21 @@
             "example": "Installed apps retrieved successfully."
           }
         },
-        "required": ["childId", "total", "apps", "message"]
+        "required": [
+          "childId",
+          "total",
+          "apps",
+          "message"
+        ]
       }
     }
   },
   "paths": {
     "/": {
       "get": {
-        "tags": ["System"],
+        "tags": [
+          "System"
+        ],
         "summary": "Platform Health Check",
         "description": "Returns the platform identification and API version status.",
         "responses": {
@@ -1323,9 +1446,11 @@
     },
     "/api/v1/auth/register": {
       "post": {
-        "tags": ["Authentication"],
+        "tags": [
+          "Authentication"
+        ],
         "summary": "Register New Account",
-        "description": "Creates an unverified user account, hashes the password, and triggers an email verification OTP session.",
+        "description": "Creates an unverified user account, hashes the password, and triggers an email verification OTP session.\n\n**Security**: Requires the x-csrf-token header (CSRF open token).",
         "requestBody": {
           "required": true,
           "content": {
@@ -1385,6 +1510,25 @@
               }
             }
           },
+          "403": {
+            "description": "Invalid or missing CSRF token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "meta": {
+                    "status": 403,
+                    "message": "Invalid or missing CSRF token"
+                  },
+                  "error": {
+                    "name": "Error"
+                  }
+                }
+              }
+            }
+          },
           "409": {
             "description": "Email is already registered",
             "content": {
@@ -1395,14 +1539,21 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "csrfTokenAuth": []
+          }
+        ]
       }
     },
     "/api/v1/auth/verify-otp": {
       "post": {
-        "tags": ["Authentication"],
+        "tags": [
+          "Authentication"
+        ],
         "summary": "Verify Email OTP",
-        "description": "Validates the 6-digit OTP code against the active session. On success, marks the account verified and issues a signed JWT Bearer access token.",
+        "description": "Validates the 6-digit OTP code against the active session. On success, marks the account verified and issues a signed JWT Bearer access token.\n\n**Security**: Requires the x-csrf-token header (CSRF open token).",
         "requestBody": {
           "required": true,
           "content": {
@@ -1469,6 +1620,25 @@
               }
             }
           },
+          "403": {
+            "description": "Invalid or missing CSRF token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "meta": {
+                    "status": 403,
+                    "message": "Invalid or missing CSRF token"
+                  },
+                  "error": {
+                    "name": "Error"
+                  }
+                }
+              }
+            }
+          },
           "404": {
             "description": "User or pending OTP session not found",
             "content": {
@@ -1479,14 +1649,21 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "csrfTokenAuth": []
+          }
+        ]
       }
     },
     "/api/v1/auth/resend-otp": {
       "post": {
-        "tags": ["Authentication"],
+        "tags": [
+          "Authentication"
+        ],
         "summary": "Resend OTP Code",
-        "description": "Generates a fresh 6-digit verification or password reset OTP and sends it to the user's email address.",
+        "description": "Generates a fresh 6-digit verification or password reset OTP and sends it to the user's email address.\n\n**Security**: Requires the x-csrf-token header (CSRF open token).",
         "requestBody": {
           "required": true,
           "content": {
@@ -1542,6 +1719,25 @@
               }
             }
           },
+          "403": {
+            "description": "Invalid or missing CSRF token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "meta": {
+                    "status": 403,
+                    "message": "Invalid or missing CSRF token"
+                  },
+                  "error": {
+                    "name": "Error"
+                  }
+                }
+              }
+            }
+          },
           "404": {
             "description": "Account not found",
             "content": {
@@ -1552,14 +1748,21 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "csrfTokenAuth": []
+          }
+        ]
       }
     },
     "/api/v1/auth/login": {
       "post": {
-        "tags": ["Authentication"],
+        "tags": [
+          "Authentication"
+        ],
         "summary": "Account Login",
-        "description": "Authenticates credentials. If the user is unverified, generates a fresh OTP session and prompts verification. If verified, issues a JWT Bearer access token.",
+        "description": "Authenticates credentials. If the user is unverified, generates a fresh OTP session and prompts verification. If verified, issues a JWT Bearer access token.\n\n**Security**: Requires the x-csrf-token header (CSRF open token).",
         "requestBody": {
           "required": true,
           "content": {
@@ -1625,15 +1828,41 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Invalid or missing CSRF token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "meta": {
+                    "status": 403,
+                    "message": "Invalid or missing CSRF token"
+                  },
+                  "error": {
+                    "name": "Error"
+                  }
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "csrfTokenAuth": []
+          }
+        ]
       }
     },
     "/api/v1/auth/forgot-password": {
       "post": {
-        "tags": ["Authentication"],
+        "tags": [
+          "Authentication"
+        ],
         "summary": "Forgot Password (Request Reset OTP)",
-        "description": "Initiates a password reset session and sends a 6-digit OTP code to the provided email address.",
+        "description": "Initiates a password reset session and sends a 6-digit OTP code to the provided email address.\n\n**Security**: Requires the x-csrf-token header (CSRF open token).",
         "requestBody": {
           "required": true,
           "content": {
@@ -1679,6 +1908,25 @@
               }
             }
           },
+          "403": {
+            "description": "Invalid or missing CSRF token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "meta": {
+                    "status": 403,
+                    "message": "Invalid or missing CSRF token"
+                  },
+                  "error": {
+                    "name": "Error"
+                  }
+                }
+              }
+            }
+          },
           "404": {
             "description": "No account found with this email address",
             "content": {
@@ -1689,12 +1937,19 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "csrfTokenAuth": []
+          }
+        ]
       }
     },
     "/api/v1/auth/set-new-password": {
       "post": {
-        "tags": ["Authentication"],
+        "tags": [
+          "Authentication"
+        ],
         "summary": "Set New Password (Reset Flow)",
         "description": "Updates the account password after verifying a password reset OTP. Requires the Bearer JWT token issued during `verify-otp` with purpose `password_reset`.",
         "security": [
@@ -1762,7 +2017,9 @@
     },
     "/api/v1/auth/change-password": {
       "post": {
-        "tags": ["Authentication"],
+        "tags": [
+          "Authentication"
+        ],
         "summary": "Change Password (Authenticated User)",
         "description": "Allows an authenticated user to change their password by validating their old password.",
         "security": [
@@ -1830,7 +2087,9 @@
     },
     "/api/v1/onboarding/step-1": {
       "post": {
-        "tags": ["Onboarding"],
+        "tags": [
+          "Onboarding"
+        ],
         "summary": "Step 1: Save Parent Details",
         "description": "Saves parent personal details (name, phone, country, city, relationship, optional image) directly into the `users` table and advances `onboardingStep` to 2.",
         "security": [
@@ -1913,7 +2172,9 @@
     },
     "/api/v1/onboarding/step-2": {
       "post": {
-        "tags": ["Onboarding"],
+        "tags": [
+          "Onboarding"
+        ],
         "summary": "Step 2: Add Child Profile",
         "description": "Creates a new child record linked to the parent user in the `children` table. Marks `isOnboarded: true` and advances `onboardingStep` to 3.",
         "security": [
@@ -1996,7 +2257,9 @@
     },
     "/api/v1/onboarding/status": {
       "get": {
-        "tags": ["Onboarding"],
+        "tags": [
+          "Onboarding"
+        ],
         "summary": "Get Onboarding Status",
         "description": "Retrieves the user's current onboarding step, completion status, parent profile data, and registered children list.",
         "security": [
@@ -2061,7 +2324,10 @@
     },
     "/api/v1/onboarding/child/{childId}/device": {
       "get": {
-        "tags": ["Onboarding", "Device Pairing"],
+        "tags": [
+          "Onboarding",
+          "Device Pairing"
+        ],
         "summary": "Step 3: Get Child Pairing Code & QR Code",
         "description": "Retrieves child details, their active 6-character pairing code (e.g. `2F9K4M`), and high-resolution Base64 PNG QR code data URL (valid for 10 minutes). Reuses unexpired code or generates a fresh one automatically. If already linked, returns device information and isLinked=true.",
         "security": [
@@ -2126,7 +2392,10 @@
     },
     "/api/v1/onboarding/child/{childId}/regenerate-code": {
       "post": {
-        "tags": ["Onboarding", "Device Pairing"],
+        "tags": [
+          "Onboarding",
+          "Device Pairing"
+        ],
         "summary": "Step 3: Regenerate Pairing Code & QR Code",
         "description": "Explicitly generates a fresh 6-character pairing code and new QR code with a renewed 10-minute validity, invalidating any previous code.",
         "security": [
@@ -2201,9 +2470,11 @@
     },
     "/api/v1/pairing/initiate": {
       "post": {
-        "tags": ["Device Pairing"],
+        "tags": [
+          "Device Pairing"
+        ],
         "summary": "Initiate Device Pairing (Child App)",
-        "description": "Called when child mobile app scans QR code or inputs the 6-character pairing code. Validates code and immediately broadcasts real-time WebSocket event `child:pairing_started` to parent portal (room: `user:<parentId>`), causing parent screen to show a pairing/loading animation. Returns a short-lived pairing-session token that must be presented to `/api/v1/pairing/confirm`.",
+        "description": "Called when child mobile app scans QR code or inputs the 6-character pairing code. Validates code and immediately broadcasts real-time WebSocket event `child:pairing_started` to parent portal (room: `user:<parentId>`), causing parent screen to show a pairing/loading animation. Returns a short-lived pairing-session token that must be presented to `/api/v1/pairing/confirm`.\n\n**Security**: Requires the x-csrf-token header (CSRF open token).",
         "requestBody": {
           "required": true,
           "content": {
@@ -2270,6 +2541,25 @@
               }
             }
           },
+          "403": {
+            "description": "Invalid or missing CSRF token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "meta": {
+                    "status": 403,
+                    "message": "Invalid or missing CSRF token"
+                  },
+                  "error": {
+                    "name": "Error"
+                  }
+                }
+              }
+            }
+          },
           "404": {
             "description": "Invalid pairing code",
             "content": {
@@ -2280,14 +2570,21 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "csrfTokenAuth": []
+          }
+        ]
       }
     },
     "/api/v1/pairing/confirm": {
       "post": {
-        "tags": ["Device Pairing"],
+        "tags": [
+          "Device Pairing"
+        ],
         "summary": "Confirm Device Pairing (Child App)",
-        "description": "Called by child app to complete pairing, using the pairing-session token obtained from `/api/v1/pairing/initiate`. Links device hardware info, clears pairing code, issues child JWT authorization token, and broadcasts real-time WebSocket event `child:pairing_success` to parent web portal.",
+        "description": "Called by child app to complete pairing, using the pairing-session token obtained from `/api/v1/pairing/initiate`. Links device hardware info, clears pairing code, issues child JWT authorization token, and broadcasts real-time WebSocket event `child:pairing_success` to parent web portal.\n\n**Security**: Requires the x-csrf-token header (CSRF open token).",
         "requestBody": {
           "required": true,
           "content": {
@@ -2345,6 +2642,25 @@
               }
             }
           },
+          "403": {
+            "description": "Invalid or missing CSRF token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "meta": {
+                    "status": 403,
+                    "message": "Invalid or missing CSRF token"
+                  },
+                  "error": {
+                    "name": "Error"
+                  }
+                }
+              }
+            }
+          },
           "404": {
             "description": "Invalid pairing code",
             "content": {
@@ -2355,12 +2671,19 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "csrfTokenAuth": []
+          }
+        ]
       }
     },
     "/api/v1/pairing/child/{childId}/unpair": {
       "post": {
-        "tags": ["Device Pairing"],
+        "tags": [
+          "Device Pairing"
+        ],
         "summary": "Unpair Child Device (Parent)",
         "description": "Unlinks a child's paired device. Resets `isLinked` to false and clears device metadata. Does not invalidate previously issued child JWTs; the child app re-checks `isLinked` on its next request.",
         "security": [
@@ -2453,7 +2776,9 @@
     },
     "/api/v1/child/{childId}": {
       "get": {
-        "tags": ["Child Device"],
+        "tags": [
+          "Child Device"
+        ],
         "summary": "Get Child Complete Info By ID (Parent)",
         "description": "Retrieves complete information for a specific child belonging to the authenticated parent, including device profile, battery, and monitoring status.",
         "security": [
@@ -2518,7 +2843,9 @@
     },
     "/api/v1/child/all": {
       "get": {
-        "tags": ["Child Device"],
+        "tags": [
+          "Child Device"
+        ],
         "summary": "Get All Children Info (Parent)",
         "description": "Retrieves every child registered under the authenticated parent, including their live device telemetry, battery status, and monitoring capabilities.",
         "security": [
@@ -2576,7 +2903,9 @@
     },
     "/api/v1/device/profile": {
       "post": {
-        "tags": ["Device"],
+        "tags": [
+          "Device"
+        ],
         "summary": "Upload Device Profile (Child App)",
         "description": "Child app uploads or updates its live hardware, OS, battery, and telemetry snapshot.",
         "security": [
@@ -2640,7 +2969,9 @@
         }
       },
       "get": {
-        "tags": ["Device"],
+        "tags": [
+          "Device"
+        ],
         "summary": "Get Current Device Profile (Child App)",
         "description": "Child app retrieves its own stored device profile, permissions, and monitoring status.",
         "security": [
@@ -2682,7 +3013,9 @@
     },
     "/api/v1/device/permissions": {
       "post": {
-        "tags": ["Device"],
+        "tags": [
+          "Device"
+        ],
         "summary": "Upload Device Permissions (Child App)",
         "description": "Child app uploads or updates its device permissions snapshot and broadcasts real-time socket events to parent.",
         "security": [
@@ -2732,7 +3065,9 @@
         }
       },
       "get": {
-        "tags": ["Device"],
+        "tags": [
+          "Device"
+        ],
         "summary": "Get Device Permissions (Child App)",
         "description": "Child app retrieves its currently recorded permissions and derived monitoring status.",
         "security": [
@@ -2774,7 +3109,9 @@
     },
     "/api/v1/device/{childId}/profile": {
       "get": {
-        "tags": ["Device"],
+        "tags": [
+          "Device"
+        ],
         "summary": "Get Child Device Profile (Parent)",
         "description": "Parent retrieves a child's complete device profile, permissions, and monitoring status.",
         "security": [
@@ -2838,7 +3175,9 @@
     },
     "/api/v1/device/{childId}/permissions": {
       "get": {
-        "tags": ["Device"],
+        "tags": [
+          "Device"
+        ],
         "summary": "Get Child Permissions (Parent)",
         "description": "Parent retrieves the latest device permissions and derived monitoring status for a specific child.",
         "security": [
@@ -2902,7 +3241,9 @@
     },
     "/api/v1/parent/profile": {
       "get": {
-        "tags": ["Parent"],
+        "tags": [
+          "Parent"
+        ],
         "summary": "Get Parent Details & Profile",
         "description": "Retrieves the authenticated parent's full profile details (name, email, phone, city, country, relationship, avatar), account verification and onboarding status, and all registered children with live device telemetry (battery level, charging status, monitoring capabilities).",
         "security": [
@@ -2964,7 +3305,9 @@
     },
     "/api/v1/apps/sync": {
       "post": {
-        "tags": ["Installed Apps"],
+        "tags": [
+          "Installed Apps"
+        ],
         "summary": "Sync Installed Applications",
         "description": "Child device uploads its full inventory list of installed applications. The server reconciles the list against existing database records (detecting added, updated, and uninstalled applications) and broadcasts an 'apps:synced' summary event to the parent via Socket.IO.",
         "security": [
@@ -3036,7 +3379,9 @@
     },
     "/api/v1/apps": {
       "get": {
-        "tags": ["Installed Apps"],
+        "tags": [
+          "Installed Apps"
+        ],
         "summary": "Get Child's Own Installed Apps",
         "description": "Child device retrieves its own recorded active installed applications list.",
         "security": [
@@ -3088,7 +3433,9 @@
     },
     "/api/v1/apps/{childId}": {
       "get": {
-        "tags": ["Installed Apps"],
+        "tags": [
+          "Installed Apps"
+        ],
         "summary": "Get Child Installed Apps (Parent View)",
         "description": "Authenticated parent retrieves the full inventory of active installed applications for one of their linked children.",
         "security": [
