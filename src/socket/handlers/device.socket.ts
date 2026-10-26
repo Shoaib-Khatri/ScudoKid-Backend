@@ -109,6 +109,27 @@ export const registerDeviceSocketHandlers = (_io: SocketServer, socket: Socket):
         }
       },
     );
+
+    // Live acknowledgment from child device that remote lock/unlock command was applied locally
+    socket.on(
+      "device:lock_synced",
+      async (payload: { isLocked: boolean; timestamp?: string }, ack?: AckResponse) => {
+        try {
+          emitToUser(child.parentId, SOCKET_EVENTS.DEVICE_LOCK_ACKNOWLEDGED, {
+            childId: child.childId,
+            childName: child.name,
+            isLocked: Boolean(payload?.isLocked),
+            timestamp: payload?.timestamp || new Date().toISOString(),
+          });
+          ack?.({ success: true });
+        } catch (error) {
+          ack?.({
+            success: false,
+            error: error instanceof Error ? error.message : "Unknown error",
+          });
+        }
+      },
+    );
   }
 };
 

@@ -43,6 +43,25 @@ export const AppValidator = {
     }
     return file;
   },
+
+  /**
+   * Asserts that a remote app block payload contains valid packageName and boolean isBlocked.
+   */
+  ensureBlockAppPayload(payload: { packageName?: string; isBlocked?: boolean }): {
+    packageName: string;
+    isBlocked: boolean;
+  } {
+    if (!payload?.packageName || !payload.packageName.trim()) {
+      throw Boom.badRequest("packageName is required.");
+    }
+    if (typeof payload?.isBlocked !== "boolean") {
+      throw Boom.badRequest("isBlocked boolean flag is required.");
+    }
+    return {
+      packageName: payload.packageName.trim(),
+      isBlocked: payload.isBlocked,
+    };
+  },
 };
 
 export default AppValidator;

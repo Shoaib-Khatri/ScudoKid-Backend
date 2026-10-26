@@ -15,6 +15,9 @@ export interface IChildAttributes {
   pairingCodeExpiresAt?: Date | null;
   linkedAt?: Date | null;
   deviceInfo?: Record<string, any> | null;
+  isDeviceLocked: boolean;
+  deviceLockedAt?: Date | string | null;
+  deviceLockReason?: string | null;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -29,6 +32,9 @@ export type IChildCreationAttributes = Optional<
   | "pairingCodeExpiresAt"
   | "linkedAt"
   | "deviceInfo"
+  | "isDeviceLocked"
+  | "deviceLockedAt"
+  | "deviceLockReason"
 >;
 
 // ==================== ONBOARDING PAYLOADS ====================

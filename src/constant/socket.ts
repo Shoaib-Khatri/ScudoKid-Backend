@@ -8,6 +8,12 @@ export const SOCKET_EVENTS = {
   APP_INSTALLED: "device:app_installed",
   APP_UNINSTALLED: "device:app_uninstalled",
   APPS_SYNCED: "device:apps_synced",
+  APP_BLOCKED: "device:app_blocked",
+  APP_UNBLOCKED: "device:app_unblocked",
+  DEVICE_REMOTE_LOCK: "device:remote_lock",
+  DEVICE_REMOTE_UNLOCK: "device:remote_unlock",
+  DEVICE_LOCK_ACKNOWLEDGED: "device:lock_acknowledged",
+  PARENT_CHILD_LOCK_UPDATED: "parent:child_lock_updated",
 } as const;
 
 export const SOCKET_ROOMS = {

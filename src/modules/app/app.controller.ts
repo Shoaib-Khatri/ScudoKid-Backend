@@ -51,3 +51,17 @@ export const uploadAppIconHandler = asyncHandler(
     respond(res, result, 200);
   },
 );
+
+// Parent remotely blocks or unblocks an app on a child device (parent JWT)
+export const blockAppHandler = asyncHandler(
+  async (req: Request, res: Response): Promise<void> => {
+    const parentId = req.user!.id;
+    const { childId } = req.params;
+    const { packageName, isBlocked } = req.body;
+
+    const result = await AppService.blockApp(parentId, childId, packageName, isBlocked);
+
+    respond(res, result, 200);
+  },
+);
+

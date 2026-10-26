@@ -238,6 +238,57 @@ export const updateAppIconByPackage = async (
   return affected;
 };
 
+/**
+ * Updates or persists the block status of an app package for a child.
+ * If the app record exists, updates `isBlocked` and `blockedAt`.
+ * If it doesn't exist yet (e.g. pre-emptive block by parent before child installs it),
+ * creates a new record.
+ */
+export const setAppBlockStatus = async (
+  childId: string,
+  packageName: string,
+  isBlocked: boolean,
+): Promise<InstalledAppInstance> => {
+  const existing = await findByChildAndPackage(childId, packageName);
+  const now = new Date();
+
+  if (existing) {
+    await existing.update({
+      isBlocked,
+      blockedAt: isBlocked ? now : null,
+    });
+    return existing;
+  }
+
+  return (await InstalledApp.create({
+    childId,
+    packageName,
+    appName: packageName,
+    isSystemApp: false,
+    isBlocked,
+    blockedAt: isBlocked ? now : null,
+    lastSeenAt: now,
+  })) as InstalledAppInstance;
+};
+
+/**
+ * Finds all package names currently marked as blocked for a child.
+ */
+export const findBlockedPackageNamesByChild = async (
+  childId: string,
+): Promise<string[]> => {
+  const blockedApps = (await InstalledApp.findAll({
+    where: {
+      childId,
+      isBlocked: true,
+      uninstalledAt: null,
+    },
+    attributes: ["packageName"],
+  })) as InstalledAppInstance[];
+
+  return blockedApps.map((app) => app.packageName);
+};
+
 export const AppRepository = {
   findActiveAppsByChild,
   findByChildAndPackage,
@@ -245,6 +296,9 @@ export const AppRepository = {
   upsertSingleApp,
   markAppUninstalled,
   updateAppIconByPackage,
+  setAppBlockStatus,
+  findBlockedPackageNamesByChild,
 };
 
 export default AppRepository;
+

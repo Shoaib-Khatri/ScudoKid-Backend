@@ -14,7 +14,12 @@ import {
   childDeviceParamSchema,
 } from "./onboarding.schema";
 import { initiatePairingSchema, confirmPairingSchema, unpairChildSchema } from "./pairing.schema";
-import { getChildByIdSchema } from "./child.schema";
+import {
+  getChildByIdSchema,
+  lockChildDeviceSchema,
+  getChildPoliciesSchema,
+  getChildPoliciesByParentSchema,
+} from "./child.schema";
 import {
   upsertDeviceProfileSchema,
   getChildDeviceProfileSchema,
@@ -26,6 +31,7 @@ import {
   syncInstalledAppsSchema,
   getChildInstalledAppsSchema,
   uploadAppIconSchema,
+  blockAppSchema,
 } from "./app.schema";
 import { getParentProfileSchema } from "./parent.schema";
 
@@ -79,11 +85,20 @@ export const routeValidators: Record<string, Record<string, Joi.Schema>> = {
   },
 
   // Child routes
+  "/child/policies": {
+    GET: getChildPoliciesSchema,
+  },
+  "/child/:childId/policies": {
+    GET: getChildPoliciesByParentSchema,
+  },
   "/child/all": {
     GET: Joi.object().unknown(true),
   },
   "/child/:childId": {
     GET: getChildByIdSchema,
+  },
+  "/child/:childId/lock": {
+    PATCH: lockChildDeviceSchema,
   },
 
   // Device routes
@@ -111,6 +126,9 @@ export const routeValidators: Record<string, Record<string, Joi.Schema>> = {
   },
   "/apps/icon": {
     POST: uploadAppIconSchema,
+  },
+  "/apps/:childId/block": {
+    PATCH: blockAppSchema,
   },
   "/apps": {
     GET: Joi.object().unknown(true),

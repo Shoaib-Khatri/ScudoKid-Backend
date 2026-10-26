@@ -2,10 +2,14 @@ import { DataTypes, Model, ModelStatic, Sequelize } from "sequelize";
 import { sequelize } from "../config/database";
 import { IChildAttributes, IChildCreationAttributes } from "../interfaces/onboarding.interface";
 import type { UserInstance } from "./User";
+import type { DeviceProfileInstance } from "./DeviceProfile";
+import type { InstalledAppInstance } from "./InstalledApp";
 
 export type ChildInstance = Model<IChildAttributes, IChildCreationAttributes> &
   IChildAttributes & {
     parent?: UserInstance;
+    deviceProfile?: DeviceProfileInstance | null;
+    installedApps?: InstalledAppInstance[];
   };
 
 export type Child = ChildInstance;
@@ -70,6 +74,19 @@ export const defineChild = (sequelizeInstance: Sequelize = sequelize): ChildMode
       },
       deviceInfo: {
         type: DataTypes.JSONB,
+        allowNull: true,
+      },
+      isDeviceLocked: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false,
+      },
+      deviceLockedAt: {
+        type: DataTypes.DATE,
+        allowNull: true,
+      },
+      deviceLockReason: {
+        type: DataTypes.STRING(255),
         allowNull: true,
       },
     } as any,

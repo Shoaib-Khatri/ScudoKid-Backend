@@ -1,6 +1,5 @@
 import { randomInt, createHash } from "node:crypto";
 import { Request } from "express";
-import Boom from "@hapi/boom";
 import bcrypt from "bcryptjs";
 import QRCode from "qrcode";
 import { logger } from "../config/logger";

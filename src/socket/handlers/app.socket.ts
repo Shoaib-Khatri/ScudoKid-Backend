@@ -1,16 +1,14 @@
 import { Socket, Server as SocketServer } from "socket.io";
 import { SocketChild } from "../handshake";
+import { emitToUser } from "../index";
 import { AppService } from "../../modules/app/app.service";
 import { IInstalledAppPayload } from "../../interfaces/app.interface";
 
 type AckResponse = (res: { success: boolean; data?: unknown; error?: string }) => void;
 
 /**
- * Listens for live install/uninstall events the child app emits the instant
- * its OS package-added / package-removed broadcast receiver fires. Only
- * wired up for authenticated child-device sockets — parents don't emit
- * these, they only receive the resulting `device:app_installed` /
- * `device:app_uninstalled` notifications.
+ * Listens for live install/uninstall events and block policy acknowledgements
+ * that the child app emits. Only wired up for authenticated child-device sockets.
  *
  * childId/parentId come from the authenticated socket (set during the
  * handshake), never from the client payload — a child device can only ever
@@ -34,16 +32,34 @@ export const registerAppSocketHandlers = (_io: SocketServer, socket: Socket): vo
     }
   });
 
+  socket.on("app:uninstalled", async (payload: { packageName: string }, ack?: AckResponse) => {
+    try {
+      await AppService.recordAppUninstalled(
+        child.childId,
+        child.parentId,
+        child.name,
+        payload?.packageName,
+      );
+      ack?.({ success: true });
+    } catch (error) {
+      ack?.({ success: false, error: error instanceof Error ? error.message : "Unknown error" });
+    }
+  });
+
   socket.on(
-    "app:uninstalled",
-    async (payload: { packageName: string }, ack?: AckResponse) => {
+    "app:block_synced",
+    async (payload: { packageName: string; isBlocked: boolean }, ack?: AckResponse) => {
       try {
-        await AppService.recordAppUninstalled(
-          child.childId,
-          child.parentId,
-          child.name,
-          payload?.packageName,
-        );
+        if (!payload?.packageName) {
+          return ack?.({ success: false, error: "packageName is required" });
+        }
+        emitToUser(child.parentId, "device:app_block_acknowledged", {
+          childId: child.childId,
+          childName: child.name,
+          packageName: payload.packageName,
+          isBlocked: Boolean(payload.isBlocked),
+          timestamp: new Date().toISOString(),
+        });
         ack?.({ success: true });
       } catch (error) {
         ack?.({ success: false, error: error instanceof Error ? error.message : "Unknown error" });

@@ -11,6 +11,8 @@ export interface IInstalledAppAttributes {
   icon?: string | null;
   category?: string | null;
   isSystemApp: boolean;
+  isBlocked: boolean;
+  blockedAt?: Date | string | null;
   installedAt?: Date | string | null;
   lastSeenAt: Date;
   uninstalledAt?: Date | null;
@@ -22,6 +24,8 @@ export type IInstalledAppCreationAttributes = Optional<
   IInstalledAppAttributes,
   | "id"
   | "isSystemApp"
+  | "isBlocked"
+  | "blockedAt"
   | "lastSeenAt"
   | "versionName"
   | "versionCode"
@@ -47,6 +51,11 @@ export interface ISyncInstalledAppsPayload {
   apps: IInstalledAppPayload[];
 }
 
+export interface IBlockAppPayload {
+  packageName: string;
+  isBlocked: boolean;
+}
+
 // ==================== RESPONSES ====================
 export interface ISyncInstalledAppsResponse {
   childId: string;
@@ -68,5 +77,14 @@ export interface IInstalledAppsListResponse {
   childId: string;
   total: number;
   apps: IInstalledAppAttributes[];
+  message: string;
+}
+
+export interface IBlockAppResponse {
+  childId: string;
+  packageName: string;
+  appName?: string;
+  isBlocked: boolean;
+  blockedAt?: Date | string | null;
   message: string;
 }

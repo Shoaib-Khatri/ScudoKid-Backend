@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import { IStandardResponseBody } from "../interfaces/response.interface";
 
-export const responseMiddleware = (req: Request, res: Response, next: NextFunction): void => {
+export const responseMiddleware = (_req: Request, res: Response, next: NextFunction): void => {
   if (res.headersSent || res.writableEnded) {
     return;
   }

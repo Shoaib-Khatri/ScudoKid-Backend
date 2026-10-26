@@ -40,3 +40,17 @@ export const uploadAppIconSchema = Joi.object({
   icon: Joi.string().optional(),
   image: Joi.string().optional(),
 }).unknown(true);
+
+export const blockAppSchema = Joi.object({
+  childId: Joi.string().uuid().required().messages({
+    "string.uuid": "Child ID must be a valid UUID",
+    "any.required": "Child ID is required",
+  }),
+  packageName: Joi.string().trim().min(1).max(255).required().messages({
+    "string.empty": "Package name cannot be empty",
+    "any.required": "Package name is required",
+  }),
+  isBlocked: Joi.boolean().required().messages({
+    "any.required": "isBlocked flag is required",
+  }),
+}).unknown(true);

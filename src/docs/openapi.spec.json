@@ -290,6 +290,24 @@
             "type": "string",
             "format": "date-time",
             "example": "2026-09-22T18:33:13.847Z"
+          },
+          "isDeviceLocked": {
+            "type": "boolean",
+            "example": false,
+            "description": "Indicates whether the child's device is currently remotely locked by the parent"
+          },
+          "deviceLockedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": null,
+            "description": "ISO timestamp when the device was remotely locked"
+          },
+          "deviceLockReason": {
+            "type": "string",
+            "nullable": true,
+            "example": null,
+            "description": "Custom message or reason displayed on the child device lock screen"
           }
         }
       },
@@ -1076,6 +1094,35 @@
                     "$ref": "#/components/schemas/MonitoringCapability"
                   }
                 }
+              },
+              "appStats": {
+                "type": "object",
+                "properties": {
+                  "totalInstalled": {
+                    "type": "integer",
+                    "example": 42,
+                    "description": "Total number of active installed applications"
+                  },
+                  "totalBlocked": {
+                    "type": "integer",
+                    "example": 3,
+                    "description": "Total number of blocked applications"
+                  }
+                }
+              },
+              "installedApps": {
+                "type": "array",
+                "description": "Complete list of all active installed applications on the child device",
+                "items": {
+                  "$ref": "#/components/schemas/InstalledApp"
+                }
+              },
+              "blockedApps": {
+                "type": "array",
+                "description": "Convenience list of only the currently blocked applications on the child device",
+                "items": {
+                  "$ref": "#/components/schemas/InstalledApp"
+                }
               }
             }
           }
@@ -1239,6 +1286,18 @@
             "type": "string",
             "format": "date-time",
             "example": "2026-10-01T20:00:00.000Z"
+          },
+          "isBlocked": {
+            "type": "boolean",
+            "example": false,
+            "description": "Indicates whether the parent has remotely blocked this application from being opened on the device"
+          },
+          "blockedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": null,
+            "description": "ISO timestamp when this application was remotely blocked by the parent"
           }
         },
         "required": [
@@ -1247,7 +1306,8 @@
           "packageName",
           "appName",
           "isSystemApp",
-          "lastSeenAt"
+          "lastSeenAt",
+          "isBlocked"
         ]
       },
       "InstalledAppInput": {
@@ -1435,6 +1495,184 @@
           "childId",
           "total",
           "apps",
+          "message"
+        ]
+      },
+      "BlockAppRequest": {
+        "type": "object",
+        "properties": {
+          "packageName": {
+            "type": "string",
+            "example": "com.zhiliaoapp.musically",
+            "description": "Android package name or bundle ID of the application to block or unblock"
+          },
+          "isBlocked": {
+            "type": "boolean",
+            "example": true,
+            "description": "True to block access to the app; false to unblock"
+          }
+        },
+        "required": [
+          "packageName",
+          "isBlocked"
+        ]
+      },
+      "BlockAppResponse": {
+        "type": "object",
+        "properties": {
+          "childId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "c8d2e3f4-5678-4321-9876-abcdef012345",
+            "description": "UUID of the child device"
+          },
+          "packageName": {
+            "type": "string",
+            "example": "com.zhiliaoapp.musically"
+          },
+          "appName": {
+            "type": "string",
+            "example": "TikTok"
+          },
+          "isBlocked": {
+            "type": "boolean",
+            "example": true
+          },
+          "blockedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": "2026-10-26T10:50:00.000Z"
+          },
+          "message": {
+            "type": "string",
+            "example": "App TikTok was blocked successfully."
+          }
+        },
+        "required": [
+          "childId",
+          "packageName",
+          "isBlocked",
+          "message"
+        ]
+      },
+      "UpdateFcmTokenRequest": {
+        "type": "object",
+        "properties": {
+          "fcmToken": {
+            "type": "string",
+            "example": "c8x_xyz123abc456def...",
+            "description": "Updated Firebase Cloud Messaging registration token for this child device"
+          }
+        },
+        "required": [
+          "fcmToken"
+        ]
+      },
+      "LockChildDeviceRequest": {
+        "type": "object",
+        "properties": {
+          "isLocked": {
+            "type": "boolean",
+            "example": true,
+            "description": "True to immediately lock the child device; false to unlock"
+          },
+          "reason": {
+            "type": "string",
+            "example": "Family Dinner Time. Please put your phone away!",
+            "description": "Optional custom message displayed on the device lock screen"
+          }
+        },
+        "required": [
+          "isLocked"
+        ]
+      },
+      "LockChildDeviceResponse": {
+        "type": "object",
+        "properties": {
+          "childId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "9e052a11-d682-4cb0-b36d-9ab48cbb4789"
+          },
+          "isDeviceLocked": {
+            "type": "boolean",
+            "example": true
+          },
+          "deviceLockedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": "2026-10-26T12:00:00.000Z"
+          },
+          "deviceLockReason": {
+            "type": "string",
+            "nullable": true,
+            "example": "Family Dinner Time. Please put your phone away!"
+          },
+          "message": {
+            "type": "string",
+            "example": "Child device was locked successfully."
+          }
+        },
+        "required": [
+          "childId",
+          "isDeviceLocked",
+          "message"
+        ]
+      },
+      "ChildPoliciesResponse": {
+        "type": "object",
+        "properties": {
+          "childId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "c8d2e3f4-5678-4321-9876-abcdef012345"
+          },
+          "isDeviceLocked": {
+            "type": "boolean",
+            "example": false,
+            "description": "Whether the child's entire device is currently locked remotely"
+          },
+          "deviceLockedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": null,
+            "description": "ISO timestamp when the device was remotely locked"
+          },
+          "deviceLockReason": {
+            "type": "string",
+            "nullable": true,
+            "example": null,
+            "description": "Optional parent note or reason for device lock"
+          },
+          "blockedPackages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "example": [
+              "com.zhiliaoapp.musically",
+              "com.instagram.android"
+            ],
+            "description": "Array of package names currently blocked on the device"
+          },
+          "totalBlocked": {
+            "type": "integer",
+            "example": 2,
+            "description": "Total number of currently blocked applications"
+          },
+          "message": {
+            "type": "string",
+            "example": "Active policies retrieved successfully."
+          }
+        },
+        "required": [
+          "childId",
+          "isDeviceLocked",
+          "blockedPackages",
+          "totalBlocked",
           "message"
         ]
       }
@@ -2815,8 +3053,8 @@
         "tags": [
           "Child Device"
         ],
-        "summary": "Get Child Complete Info By ID (Parent)",
-        "description": "Retrieves complete information for a specific child belonging to the authenticated parent, including device profile, battery, and monitoring status.",
+        "summary": "Get Complete Child 360-Degree Profile (Bio, Device, Battery, & Apps)",
+        "description": "Retrieves comprehensive 360-degree information for a specific child belonging to the authenticated parent. Includes demographic info, pairing status, live hardware & network telemetry, battery level, OS permission states, and the full inventory of installed and blocked applications.",
         "security": [
           {
             "bearerAuth": []
@@ -3595,6 +3833,413 @@
                     },
                     "data": {
                       "$ref": "#/components/schemas/InstalledAppsListResponse"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (invalid childId UUID format)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - Missing or invalid Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - Authenticated user is not a parent account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Child not found or does not belong to authenticated parent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/apps/{childId}/block": {
+      "patch": {
+        "tags": [
+          "Installed Apps"
+        ],
+        "summary": "Remotely Block or Unblock App (Parent Action)",
+        "description": "Authenticated parent remotely blocks or unblocks an installed application package on their child's device. Automatically dispatches the command in real-time over Socket.IO (if online) and transmits a high-priority background FCM data push to wake the device in Doze mode or queue in Google FCM servers if the device is currently powered down.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "childId",
+            "in": "path",
+            "required": true,
+            "description": "UUID of the linked child",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "c8d2e3f4-5678-4321-9876-abcdef012345"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockAppRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "App block status updated and command dispatched successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/BlockAppResponse"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (invalid parameters or missing required fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - Missing or invalid Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - Authenticated user is not a parent account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Child not found or does not belong to authenticated parent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/device/fcm-token": {
+      "post": {
+        "tags": [
+          "Device"
+        ],
+        "summary": "Update Child Device FCM Token",
+        "description": "Lightweight, high-frequency endpoint for child mobile apps to rotate or register their Firebase Cloud Messaging (FCM) device token when onTokenRefresh fires.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateFcmTokenRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "FCM token updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string",
+                          "example": "FCM token updated successfully"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (missing fcmToken)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - Missing or invalid Child Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/child/{childId}/lock": {
+      "patch": {
+        "tags": [
+          "Child Device"
+        ],
+        "summary": "Remotely Lock or Unlock Child Device (Instant Action)",
+        "description": "Authenticated parent remotely and instantly locks or unlocks their child's entire device. Automatically emits a high-priority real-time Socket.IO command to connected devices (<100ms) and transmits a high-priority background FCM data push to wake the device in Doze mode or queue for delivery when powered on.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "childId",
+            "in": "path",
+            "required": true,
+            "description": "Unique UUID of the child profile",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "9e052a11-d682-4cb0-b36d-9ab48cbb4789"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LockChildDeviceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Device lock state updated and command dispatched successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/LockChildDeviceResponse"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (invalid parameters or missing required fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - Missing or invalid Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - Authenticated user is not a parent account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Child not found or does not belong to authenticated parent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/child/policies": {
+      "get": {
+        "tags": [
+          "Child Device"
+        ],
+        "summary": "Get Active Enforcement Policies (Child Device View)",
+        "description": "Child device retrieves all active enforcement policies: remote device lock status (isDeviceLocked, deviceLockedAt, deviceLockReason) and all currently blocked application package names. Used on device boot (BOOT_COMPLETED), network reconnection, or delta sync reconciliation to ensure local native blocker and lock overlay cache remain fully synchronized.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Active enforcement policies retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ChildPoliciesResponse",
+                      "": "#/components/schemas/ChildPoliciesResponse"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - Missing or invalid Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - Authenticated device is not a registered child",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/child/{childId}/policies": {
+      "get": {
+        "tags": [
+          "Child Device"
+        ],
+        "summary": "Get Active Enforcement Policies for Child (Parent View)",
+        "description": "Authenticated parent retrieves all active enforcement policies (remote device lock state and blocked application packages) for a specific linked child.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "childId",
+            "in": "path",
+            "required": true,
+            "description": "UUID of the linked child",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "c8d2e3f4-5678-4321-9876-abcdef012345"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Active enforcement policies retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ChildPoliciesResponse",
+                      "": "#/components/schemas/ChildPoliciesResponse"
                     }
                   }
                 }

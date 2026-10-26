@@ -6,10 +6,7 @@ import {
 } from "../interfaces/app.interface";
 import type { ChildInstance } from "./Child";
 
-export type InstalledAppInstance = Model<
-  IInstalledAppAttributes,
-  IInstalledAppCreationAttributes
-> &
+export type InstalledAppInstance = Model<IInstalledAppAttributes, IInstalledAppCreationAttributes> &
   IInstalledAppAttributes & {
     child?: ChildInstance;
   };
@@ -18,9 +15,7 @@ export type InstalledApp = InstalledAppInstance;
 
 export type InstalledAppModel = ModelStatic<InstalledAppInstance>;
 
-export const defineInstalledApp = (
-  sequelizeInstance: Sequelize = sequelize,
-): InstalledAppModel => {
+export const defineInstalledApp = (sequelizeInstance: Sequelize = sequelize): InstalledAppModel => {
   return sequelizeInstance.define<InstalledAppInstance>(
     "installed_app",
     {
@@ -67,6 +62,15 @@ export const defineInstalledApp = (
         type: DataTypes.BOOLEAN,
         allowNull: false,
         defaultValue: false,
+      },
+      isBlocked: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false,
+      },
+      blockedAt: {
+        type: DataTypes.DATE,
+        allowNull: true,
       },
       installedAt: {
         type: DataTypes.DATE,

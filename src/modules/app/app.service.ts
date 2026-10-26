@@ -1,7 +1,7 @@
 import { AppRepository } from "./app.repository";
 import { AppValidator } from "./validate";
 import { OnboardingRepository } from "../onboarding/onboarding.repository";
-import { emitToUser } from "../../socket";
+import { emitToUser, emitToDevice } from "../../socket";
 import { SOCKET_EVENTS } from "../../constant/socket";
 import { InstalledAppInstance } from "../../models/InstalledApp";
 import {
@@ -9,8 +9,10 @@ import {
   ISyncInstalledAppsResponse,
   IInstalledAppsListResponse,
   IUploadAppIconResponse,
+  IBlockAppResponse,
 } from "../../interfaces/app.interface";
 import { processAppIcons, saveAppIcon, saveBinaryAppIcon } from "../../helpers/iconStorage";
+import { FirebaseService } from "../../services/firebase.service";
 
 const emitAppInstalled = (parentId: string, payload: Record<string, unknown>): void => {
   if (!parentId) return;
@@ -151,7 +153,7 @@ export const recordAppUninstalled = async (
  * and returns the resulting public URL.
  */
 export const uploadAppIcon = async (
-  childId: string,
+  _childId: string,
   rawPackageName: string | undefined,
   file: Express.Multer.File | undefined,
 ): Promise<IUploadAppIconResponse> => {
@@ -168,6 +170,61 @@ export const uploadAppIcon = async (
   };
 };
 
+/**
+ * Remotely blocks or unblocks an app on a child's device.
+ * Ensures:
+ * 1. Checks that child belongs to parent.
+ * 2. Persists the block status to database.
+ * 3. Instant Socket dispatch to the child device (if app is foreground and connected).
+ * 4. High-Priority FCM silent data push to child device (wakes up phone if screen is off,
+ *    or queues in Google cloud with TTL if phone is turned off).
+ * 5. Emits real-time update to parent socket room so all parent sessions stay in sync.
+ */
+export const blockApp = async (
+  parentId: string,
+  childId: string,
+  rawPackageName: string,
+  isBlocked: boolean,
+): Promise<IBlockAppResponse> => {
+  const child = await OnboardingRepository.findChildForParentOrThrow(childId, parentId);
+  const validated = AppValidator.ensureBlockAppPayload({ packageName: rawPackageName, isBlocked });
+
+  const app = await AppRepository.setAppBlockStatus(childId, validated.packageName, validated.isBlocked);
+
+  const eventName = validated.isBlocked ? SOCKET_EVENTS.APP_BLOCKED : SOCKET_EVENTS.APP_UNBLOCKED;
+  const pushType = validated.isBlocked ? "BLOCK_APP" : "UNBLOCK_APP";
+  const timestamp = new Date().toISOString();
+
+  const commandPayload = {
+    packageName: validated.packageName,
+    appName: app.appName,
+    isBlocked: validated.isBlocked,
+    timestamp,
+  };
+
+  // 1. Instant Socket delivery (if child device socket is connected)
+  emitToDevice(childId, eventName, commandPayload);
+
+  // 2. High-priority FCM silent data push (wakes device from Doze mode if screen off, queues in FCM if phone off)
+  await FirebaseService.sendDataPushToChild(childId, pushType, commandPayload);
+
+  // 3. Notify parent socket room
+  emitToUser(parentId, eventName, {
+    childId,
+    childName: child.name,
+    ...commandPayload,
+  });
+
+  return {
+    childId,
+    packageName: validated.packageName,
+    appName: app.appName,
+    isBlocked: validated.isBlocked,
+    blockedAt: app.blockedAt,
+    message: `App ${app.appName || validated.packageName} was ${validated.isBlocked ? "blocked" : "unblocked"} successfully.`,
+  };
+};
+
 export const AppService = {
   syncInstalledApps,
   getInstalledApps,
@@ -175,6 +232,8 @@ export const AppService = {
   recordAppInstalled,
   recordAppUninstalled,
   uploadAppIcon,
+  blockApp,
 };
 
 export default AppService;
+
