@@ -1,8 +1,9 @@
+import fs from "node:fs";
 import { Request, Response, NextFunction } from "express";
 import Boom from "@hapi/boom";
 import { HTTPMethod } from "../interfaces/validation";
 import { BODY_METHODS } from "../constant/validation";
-import { upload, UPLOAD_FIELD_NAME, UPLOAD_URL_PREFIX } from "./upload.middleware";
+import { upload, UPLOAD_URL_PREFIX } from "./upload.middleware";
 import { matchSchema, normalizePath } from "./validation/index-builder";
 
 /**
@@ -33,9 +34,11 @@ export const globalValidationMiddleware = (req: Request, _res: Response, next: N
   const { schema, params: pathParams } = matched;
 
   const runValidation = () => {
-    // If a file was uploaded under the image field, attach its URL to req.body.image
+    // If a file was uploaded, attach its URL to req.body.image and req.body.icon
     if (req.file) {
-      req.body.image = `${UPLOAD_URL_PREFIX}/${req.file.filename}`;
+      const publicUrl = `${UPLOAD_URL_PREFIX}/${req.file.filename}`;
+      req.body.image = publicUrl;
+      req.body.icon = publicUrl;
     }
 
     // Determine what to validate: body for POST/PUT/PATCH, query for GET/DELETE
@@ -50,6 +53,10 @@ export const globalValidationMiddleware = (req: Request, _res: Response, next: N
     });
 
     if (error) {
+      // Clean up uploaded file if validation failed
+      if (req.file?.path) {
+        fs.promises.unlink(req.file.path).catch(() => {});
+      }
       const message = error.details.map((d) => d.message.replace(/['"]/g, "")).join(", ");
       return next(Boom.badRequest(message));
     }
@@ -58,11 +65,14 @@ export const globalValidationMiddleware = (req: Request, _res: Response, next: N
     next();
   };
 
-  // If request is multipart/form-data, parse fields and file with Multer first
+  // If request is multipart/form-data, parse fields and files with Multer first
   if (req.is("multipart/form-data")) {
-    upload.single(UPLOAD_FIELD_NAME)(req, _res, (err: any) => {
+    upload.any()(req, _res, (err: any) => {
       if (err) {
         return next(Boom.badRequest(err.message || "File upload error"));
+      }
+      if (req.files && Array.isArray(req.files) && req.files.length > 0) {
+        req.file = req.files[0];
       }
       runValidation();
     });

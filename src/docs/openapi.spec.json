@@ -1357,6 +1357,17 @@
             "example": 2,
             "description": "Previously recorded apps that are no longer installed on device"
           },
+          "missingIcons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Package names of user applications that do not have an icon cached on the server yet (excluding background OS system apps). Should be uploaded via POST /api/v1/apps/icon.",
+            "example": [
+              "com.rare.game",
+              "com.school.portal"
+            ]
+          },
           "message": {
             "type": "string",
             "example": "Installed apps synced successfully."
@@ -1368,6 +1379,31 @@
           "added",
           "updated",
           "removed",
+          "missingIcons",
+          "message"
+        ]
+      },
+      "UploadAppIconResponse": {
+        "type": "object",
+        "properties": {
+          "packageName": {
+            "type": "string",
+            "example": "com.whatsapp",
+            "description": "Package name of the uploaded app icon"
+          },
+          "iconUrl": {
+            "type": "string",
+            "example": "/uploads/icons/com_whatsapp.png",
+            "description": "Public URL path to access the uploaded icon"
+          },
+          "message": {
+            "type": "string",
+            "example": "Icon for com.whatsapp uploaded successfully."
+          }
+        },
+        "required": [
+          "packageName",
+          "iconUrl",
           "message"
         ]
       },
@@ -3309,7 +3345,7 @@
           "Installed Apps"
         ],
         "summary": "Sync Installed Applications",
-        "description": "Child device uploads its full inventory list of installed applications. The server reconciles the list against existing database records (detecting added, updated, and uninstalled applications) and broadcasts an 'apps:synced' summary event to the parent via Socket.IO.",
+        "description": "Child device uploads its full inventory list of installed applications (metadata only). The server reconciles the list against existing database records (detecting added, updated, and uninstalled applications), automatically links any cached icons on the server, returns a missingIcons array for apps needing icon uploads (excluding background OS system apps), and broadcasts an 'apps:synced' summary event to the parent via Socket.IO.",
         "security": [
           {
             "bearerAuth": []
@@ -3346,6 +3382,96 @@
           },
           "400": {
             "description": "Validation error - Invalid application payload or empty apps list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - Missing or expired child device token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - Authenticated session is not a child device",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/apps/icon": {
+      "post": {
+        "tags": [
+          "Installed Apps"
+        ],
+        "summary": "Upload App Icon (Binary Multipart)",
+        "description": "Child device uploads a single app icon in binary multipart/form-data. The icon is saved to disk (/uploads/icons/<safePackageName>.png) and attached to all corresponding installed app records in the database.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "packageName": {
+                    "type": "string",
+                    "description": "Package name of the application (e.g. com.whatsapp)",
+                    "example": "com.whatsapp"
+                  },
+                  "icon": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "Binary image file (PNG, JPEG, WEBP)"
+                  }
+                },
+                "required": [
+                  "packageName",
+                  "icon"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "App icon uploaded and linked successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/UploadAppIconResponse"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error - Missing package name or icon file",
             "content": {
               "application/json": {
                 "schema": {

@@ -71,7 +71,7 @@ export const forgotPassword = asyncHandler(async (req: Request, res: Response): 
 });
 
 export const setNewPassword = asyncHandler(async (req: Request, res: Response): Promise<void> => {
-  const userId = req.user!.id;
+  const userId = (req as any).user!.id;
   const payload: ISetNewPasswordPayload = {
     password: req.body.password,
   };
@@ -81,7 +81,7 @@ export const setNewPassword = asyncHandler(async (req: Request, res: Response): 
 });
 
 export const changePassword = asyncHandler(async (req: Request, res: Response): Promise<void> => {
-  const userId = req.user!.id;
+  const userId = (req as any).user!.id;
   const payload: IChangePasswordPayload = {
     oldPassword: req.body.oldPassword,
     newPassword: req.body.newPassword,

@@ -6,10 +6,19 @@ import {
   getDevicePermissionsHandler,
   getChildDeviceProfileHandler,
   getChildPermissionsHandler,
+  updateFcmTokenHandler,
 } from "./device.controller";
 import { authMiddleware, authorizeRoles, UserRoles } from "../../middleware/auth.middleware";
 
 const router = Router();
+
+// Child device registers or updates its FCM registration token (child JWT)
+router.post(
+  "/fcm-token",
+  authMiddleware,
+  authorizeRoles([UserRoles.CHILD]),
+  updateFcmTokenHandler,
+);
 
 // Child device uploads its live profile + permission snapshot (child JWT)
 router.post(

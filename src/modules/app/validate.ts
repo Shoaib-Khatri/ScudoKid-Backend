@@ -33,6 +33,16 @@ export const AppValidator = {
     }
     return packageName.trim();
   },
+
+  /**
+   * Asserts that an uploaded icon file exists.
+   */
+  ensureIconFile(file: Express.Multer.File | undefined): Express.Multer.File {
+    if (!file) {
+      throw Boom.badRequest("Icon file is required.");
+    }
+    return file;
+  },
 };
 
 export default AppValidator;

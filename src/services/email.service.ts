@@ -4,11 +4,15 @@ import nodemailer, { Transporter } from "nodemailer";
 import { ISendEmailOptions } from "../interfaces/email.interface";
 import { OTP_EXPIRY_MINUTES } from "../config/env";
 
+let cachedTransporter: Transporter | null = null;
+
 const getTransporter = (): Transporter => {
+  if (cachedTransporter) return cachedTransporter;
+
   const rawPass = process.env.SMTP_PASS || "";
   const pass = rawPass.replace(/\s+/g, "");
 
-  return nodemailer.createTransport({
+  cachedTransporter = nodemailer.createTransport({
     host: process.env.SMTP_HOST || "smtp.gmail.com",
     port: Number(process.env.SMTP_PORT) || 465,
     secure: process.env.SMTP_SECURE !== "false",
@@ -16,7 +20,12 @@ const getTransporter = (): Transporter => {
       user: process.env.SMTP_USER,
       pass,
     },
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
   });
+
+  return cachedTransporter;
 };
 
 /**

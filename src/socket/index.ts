@@ -111,6 +111,10 @@ export const emitToUser = (userId: string, event: string, data: unknown): void =
   io?.to(SOCKET_ROOMS.user(userId)).emit(event, data);
 };
 
+export const emitToDevice = (childId: string, event: string, data: unknown): void => {
+  io?.to(SOCKET_ROOMS.device(childId)).emit(event, data);
+};
+
 export const emitToRoom = (room: string, event: string, data: unknown): void => {
   io?.to(room).emit(event, data);
 };

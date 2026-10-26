@@ -38,3 +38,16 @@ export const getChildInstalledAppsHandler = asyncHandler(
     respond(res, result);
   },
 );
+
+// Child device uploads a single app icon in binary format (child JWT)
+export const uploadAppIconHandler = asyncHandler(
+  async (req: Request, res: Response): Promise<void> => {
+    const childId = req.child!.childId;
+    const { packageName } = req.body;
+    const file = req.file;
+
+    const result = await AppService.uploadAppIcon(childId, packageName, file);
+
+    respond(res, result, 200);
+  },
+);

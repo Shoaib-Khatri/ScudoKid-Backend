@@ -8,7 +8,9 @@ import {
   IInstalledAppPayload,
   ISyncInstalledAppsResponse,
   IInstalledAppsListResponse,
+  IUploadAppIconResponse,
 } from "../../interfaces/app.interface";
+import { processAppIcons, saveAppIcon, saveBinaryAppIcon } from "../../helpers/iconStorage";
 
 const emitAppInstalled = (parentId: string, payload: Record<string, unknown>): void => {
   if (!parentId) return;
@@ -38,7 +40,11 @@ export const syncInstalledApps = async (
   apps: IInstalledAppPayload[],
 ): Promise<ISyncInstalledAppsResponse> => {
   const validApps = AppValidator.ensureAppsPayload(apps);
-  const { added, updated, removed } = await AppRepository.syncInstalledApps(childId, validApps);
+  const processedApps = await processAppIcons(validApps);
+  const { added, updated, removed, missingIcons } = await AppRepository.syncInstalledApps(
+    childId,
+    processedApps,
+  );
 
   emitAppsSynced(parentId, {
     childId,
@@ -47,6 +53,7 @@ export const syncInstalledApps = async (
     added,
     updated,
     removed,
+    missingIconsCount: missingIcons.length,
     timestamp: new Date().toISOString(),
     message: `${childName}'s installed apps list was synced.`,
   });
@@ -57,6 +64,7 @@ export const syncInstalledApps = async (
     added,
     updated,
     removed,
+    missingIcons,
     message: "Installed apps synced successfully.",
   };
 };
@@ -96,6 +104,10 @@ export const recordAppInstalled = async (
   rawPayload: IInstalledAppPayload,
 ): Promise<InstalledAppInstance> => {
   const payload = AppValidator.ensureAppPayload(rawPayload);
+  if (payload.icon) {
+    const iconUrl = await saveAppIcon(payload.packageName, payload.icon);
+    payload.icon = iconUrl ?? undefined;
+  }
   const app = await AppRepository.upsertSingleApp(childId, payload);
 
   emitAppInstalled(parentId, {
@@ -134,12 +146,35 @@ export const recordAppUninstalled = async (
   });
 };
 
+/**
+ * Saves a binary icon file uploaded for an app package, attaches it to the database,
+ * and returns the resulting public URL.
+ */
+export const uploadAppIcon = async (
+  childId: string,
+  rawPackageName: string | undefined,
+  file: Express.Multer.File | undefined,
+): Promise<IUploadAppIconResponse> => {
+  const packageName = AppValidator.ensurePackageName(rawPackageName);
+  AppValidator.ensureIconFile(file);
+
+  const iconUrl = await saveBinaryAppIcon(packageName, file!);
+  await AppRepository.updateAppIconByPackage(packageName, iconUrl);
+
+  return {
+    packageName,
+    iconUrl,
+    message: `Icon for ${packageName} uploaded successfully.`,
+  };
+};
+
 export const AppService = {
   syncInstalledApps,
   getInstalledApps,
   getChildInstalledApps,
   recordAppInstalled,
   recordAppUninstalled,
+  uploadAppIcon,
 };
 
 export default AppService;

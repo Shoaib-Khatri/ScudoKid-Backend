@@ -21,10 +21,20 @@ const startServer = (httpServer: HttpServer, port: number, statusMessage: string
  */
 export const bootstrap = async (httpServer: HttpServer, port: number): Promise<void> => {
   try {
-    await Promise.all([connectDatabase(), connectRedis()]);
+    await connectDatabase();
     await syncDatabase();
     await seedRoles();
+  } catch (dbError) {
+    logger.error({ err: dbError }, "Database initialization failed");
+  }
 
+  try {
+    await connectRedis();
+  } catch (redisError) {
+    logger.warn({ err: redisError }, "Redis connection failed (continuing without Redis cache)");
+  }
+
+  try {
     initSocket(httpServer);
     logger.info("[Socket] Initialized");
 

@@ -168,6 +168,10 @@ export const defineDeviceProfile = (
         type: DataTypes.BOOLEAN,
         allowNull: true,
       },
+      fcmToken: {
+        type: DataTypes.TEXT,
+        allowNull: true,
+      },
       permissions: {
         type: DataTypes.JSONB,
         allowNull: true,

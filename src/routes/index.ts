@@ -7,6 +7,7 @@ import deviceRoutes from "../modules/device/device.routes";
 import appRoutes from "../modules/app/app.routes";
 import parentRoutes from "../modules/parent/parent.routes";
 import { validateRoute } from "../middleware/validate.middleware";
+import { globalErrorHandler } from "../middleware/errorHandler.middleware";
 
 const router = Router();
 
@@ -21,5 +22,8 @@ router.use("/child", childRoutes);
 router.use("/device", deviceRoutes);
 router.use("/apps", appRoutes);
 router.use("/parent", parentRoutes);
+
+// 3. Centralized API Route Error Handler
+router.use(globalErrorHandler);
 
 export default router;

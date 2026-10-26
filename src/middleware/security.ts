@@ -2,6 +2,7 @@ import express, { Application } from "express";
 import helmet, { HelmetOptions } from "helmet";
 import cors, { CorsOptions } from "cors";
 import Boom from "@hapi/boom";
+import { BODY_PARSER_LIMIT } from "../config/env";
 
 const CORS_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 const CORS_ALLOWED_HEADERS = [
@@ -43,8 +44,8 @@ const corsOptions: CorsOptions = {
 export const applySecurityMiddlewares = (app: Application): void => {
   app.use(helmet(helmetOptions));
   app.use(cors(corsOptions));
-  app.use(express.json());
-  app.use(express.urlencoded({ extended: true }));
+  app.use(express.json({ limit: BODY_PARSER_LIMIT }));
+  app.use(express.urlencoded({ extended: true, limit: BODY_PARSER_LIMIT }));
 };
 
 export default applySecurityMiddlewares;

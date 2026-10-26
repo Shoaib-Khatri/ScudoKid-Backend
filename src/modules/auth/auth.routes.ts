@@ -13,7 +13,7 @@ import { csrfOpenToken } from "../../middleware/csrf.middleware";
 
 const router = Router();
 
-router.post("/register", csrfOpenToken, register);
+router.post("/register", register);
 router.post("/verify-otp", csrfOpenToken, verifyOtp);
 router.post("/resend-otp", csrfOpenToken, resendOtp);
 router.post("/login", csrfOpenToken, login);

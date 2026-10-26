@@ -48,7 +48,7 @@ export const defineInstalledApp = (
         allowNull: false,
       },
       versionName: {
-        type: DataTypes.STRING(50),
+        type: DataTypes.STRING(255),
         allowNull: true,
       },
       versionCode: {
@@ -60,7 +60,7 @@ export const defineInstalledApp = (
         allowNull: true,
       },
       category: {
-        type: DataTypes.STRING(50),
+        type: DataTypes.STRING(100),
         allowNull: true,
       },
       isSystemApp: {

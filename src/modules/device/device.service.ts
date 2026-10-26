@@ -189,6 +189,17 @@ export const getChildPermissions = async (
   return getDevicePermissions(childId);
 };
 
+export const updateFcmToken = async (
+  childId: string,
+  fcmToken: string,
+): Promise<{ childId: string; message: string }> => {
+  await DeviceRepository.updateFcmToken(childId, fcmToken);
+  return {
+    childId,
+    message: "FCM device registration token updated successfully.",
+  };
+};
+
 export const DeviceService = {
   uploadDeviceProfile,
   getDeviceProfile,
@@ -196,6 +207,7 @@ export const DeviceService = {
   uploadDevicePermissions,
   getDevicePermissions,
   getChildPermissions,
+  updateFcmToken,
 };
 
 export default DeviceService;

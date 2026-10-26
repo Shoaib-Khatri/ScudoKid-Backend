@@ -104,3 +104,14 @@ export const getChildPermissionsHandler = asyncHandler(
     respond(res, result);
   },
 );
+
+export const updateFcmTokenHandler = asyncHandler(
+  async (req: Request, res: Response): Promise<void> => {
+    const childId = req.child!.childId;
+    const { fcmToken } = req.body;
+
+    const result = await DeviceService.updateFcmToken(childId, fcmToken);
+
+    respond(res, result, 200);
+  },
+);

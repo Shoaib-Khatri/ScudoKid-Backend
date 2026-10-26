@@ -1,13 +1,9 @@
 import { Request, Response, NextFunction } from "express";
 import { IStandardResponseBody } from "../interfaces/response.interface";
 
-/**
- * Standardized Response Middleware
- * Formats API responses from res.locals into a clean structure containing meta (status, message) and data.
- */
-export const responseMiddleware = (_req: Request, res: Response, next: NextFunction): void => {
-  if (res.headersSent) {
-    return next();
+export const responseMiddleware = (req: Request, res: Response, next: NextFunction): void => {
+  if (res.headersSent || res.writableEnded) {
+    return;
   }
 
   const data = res.locals.data;

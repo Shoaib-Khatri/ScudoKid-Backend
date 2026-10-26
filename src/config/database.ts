@@ -2,18 +2,23 @@ import { Sequelize } from "sequelize";
 import { isDev } from "./env";
 import { logger } from "./logger";
 
-const dbUrl = new URL(process.env.DATABASE_URL ?? "");
+const dbUrl = new URL(process.env.DATABASE_URL || "postgres://postgres:postgres@localhost:5432/scudokid");
 dbUrl.search = "";
+
+const isLocalhost = dbUrl.hostname === "localhost" || dbUrl.hostname === "127.0.0.1";
+const enableSsl = process.env.DB_SSL !== undefined ? process.env.DB_SSL === "true" : !isLocalhost;
 
 export const sequelize = new Sequelize(dbUrl.toString(), {
   dialect: "postgres",
   logging: isDev ? (msg: string) => logger.debug(msg) : false,
-  dialectOptions: {
-    ssl: {
-      require: true,
-      rejectUnauthorized: false,
-    },
-  },
+  dialectOptions: enableSsl
+    ? {
+        ssl: {
+          require: true,
+          rejectUnauthorized: false,
+        },
+      }
+    : {},
   pool: {
     max: Number(process.env.DB_POOL_MAX) || 10,
     min: Number(process.env.DB_POOL_MIN) || 0,

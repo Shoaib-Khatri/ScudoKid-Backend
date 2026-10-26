@@ -20,8 +20,13 @@ import {
   getChildDeviceProfileSchema,
   updateDevicePermissionsSchema,
   getChildPermissionsSchema,
+  updateFcmTokenSchema,
 } from "./device.schema";
-import { syncInstalledAppsSchema, getChildInstalledAppsSchema } from "./app.schema";
+import {
+  syncInstalledAppsSchema,
+  getChildInstalledAppsSchema,
+  uploadAppIconSchema,
+} from "./app.schema";
 import { getParentProfileSchema } from "./parent.schema";
 
 export const routeValidators: Record<string, Record<string, Joi.Schema>> = {
@@ -82,6 +87,9 @@ export const routeValidators: Record<string, Record<string, Joi.Schema>> = {
   },
 
   // Device routes
+  "/device/fcm-token": {
+    POST: updateFcmTokenSchema,
+  },
   "/device/profile": {
     POST: upsertDeviceProfileSchema,
     GET: Joi.object().unknown(true),
@@ -100,6 +108,9 @@ export const routeValidators: Record<string, Record<string, Joi.Schema>> = {
   // Installed apps routes
   "/apps/sync": {
     POST: syncInstalledAppsSchema,
+  },
+  "/apps/icon": {
+    POST: uploadAppIconSchema,
   },
   "/apps": {
     GET: Joi.object().unknown(true),

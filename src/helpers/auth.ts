@@ -142,15 +142,14 @@ export const issueOtpSession = async (
     ...clientInfo,
   });
 
-  try {
-    await sendOtpEmail(user.email, otp, purpose);
-    logger.info({ email: user.email, purpose }, "OTP email successfully dispatched");
-  } catch (error) {
-    logger.error({ err: error, purpose, email: user.email }, "Failed to send OTP email");
-    if (!FALLBACK_OTP) {
-      throw Boom.badGateway("Failed to send OTP email. Please try again later.");
-    }
-  }
+  // Dispatch OTP email asynchronously in background so client receives instant response
+  sendOtpEmail(user.email, otp, purpose)
+    .then(() => {
+      logger.info({ email: user.email, purpose }, "OTP email successfully dispatched");
+    })
+    .catch((error) => {
+      logger.error({ err: error, purpose, email: user.email }, "Failed to send OTP email");
+    });
 };
 
 // ─── Pairing Helpers ────────────────────────────────────────────────────────

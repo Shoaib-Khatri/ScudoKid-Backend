@@ -17,7 +17,7 @@ export const JWT_SECRET = requiredInProd(
 export const CSRF_OPEN_TOKEN = requiredInProd(
   process.env.CSRF_OPEN_TOKEN,
   "CSRF_OPEN_TOKEN",
-  "scudokid_csrf_open_token_dev_2026",
+  "i3jH3zuwZhpfYqaJhRDcrOGksWEaYsr8",
 );
 
 export const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || "7d";
@@ -27,3 +27,5 @@ export const BCRYPT_SALT_ROUNDS = 10;
 export const OTP_EXPIRY_MINUTES = Number(process.env.OTP_EXPIRY_MINUTES) || 10;
 
 export const FALLBACK_OTP = isDev ? process.env.FALLBACK_OTP || "794613" : undefined;
+
+export const BODY_PARSER_LIMIT = process.env.BODY_PARSER_LIMIT || "50mb";

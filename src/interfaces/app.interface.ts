@@ -54,6 +54,13 @@ export interface ISyncInstalledAppsResponse {
   added: number;
   updated: number;
   removed: number;
+  missingIcons: string[];
+  message: string;
+}
+
+export interface IUploadAppIconResponse {
+  packageName: string;
+  iconUrl: string;
   message: string;
 }
 

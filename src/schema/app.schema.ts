@@ -9,10 +9,10 @@ const installedAppSchema = Joi.object({
     "string.empty": "App name cannot be empty",
     "any.required": "App name is required",
   }),
-  versionName: Joi.string().trim().max(50).allow("", null).optional(),
+  versionName: Joi.string().trim().max(255).allow("", null).optional(),
   versionCode: Joi.number().integer().min(0).optional(),
   icon: Joi.string().allow("", null).optional(),
-  category: Joi.string().trim().max(50).allow("", null).optional(),
+  category: Joi.string().trim().max(100).allow("", null).optional(),
   isSystemApp: Joi.boolean().optional(),
   installedAt: Joi.date().iso().optional(),
 }).unknown(true);
@@ -31,3 +31,12 @@ export const getChildInstalledAppsSchema = Joi.object({
     "any.required": "Child ID is required",
   }),
 });
+
+export const uploadAppIconSchema = Joi.object({
+  packageName: Joi.string().trim().min(1).max(255).required().messages({
+    "string.empty": "Package name cannot be empty",
+    "any.required": "Package name is required",
+  }),
+  icon: Joi.string().optional(),
+  image: Joi.string().optional(),
+}).unknown(true);

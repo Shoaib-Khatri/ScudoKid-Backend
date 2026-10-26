@@ -35,7 +35,7 @@ app.use("/api/v1", appRoutes);
 // 8. Response Middleware — must run before notFoundHandler: it sends the
 // response when a handler set res.locals.data, and calls next() otherwise
 // so truly unmatched routes still fall through to the 404 handler below.
-app.use(asyncHandler(responseMiddleware));
+app.use(responseMiddleware);
 
 // 9. 404 Handler (unmatched routes)
 app.use(notFoundHandler);

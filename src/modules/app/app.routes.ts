@@ -3,6 +3,7 @@ import {
   syncInstalledAppsHandler,
   getInstalledAppsHandler,
   getChildInstalledAppsHandler,
+  uploadAppIconHandler,
 } from "./app.controller";
 import { authMiddleware, authorizeRoles, UserRoles } from "../../middleware/auth.middleware";
 
@@ -13,6 +14,9 @@ router.post("/sync", authMiddleware, authorizeRoles([UserRoles.CHILD]), syncInst
 
 // Child device retrieves its own recorded installed apps (child JWT)
 router.get("/", authMiddleware, authorizeRoles([UserRoles.CHILD]), getInstalledAppsHandler);
+
+// Child device uploads an app icon as binary multipart/form-data (child JWT)
+router.post("/icon", authMiddleware, authorizeRoles([UserRoles.CHILD]), uploadAppIconHandler);
 
 // Parent reads a child's installed apps (parent JWT)
 router.get("/:childId", authMiddleware, authorizeRoles([UserRoles.PARENT]), getChildInstalledAppsHandler);

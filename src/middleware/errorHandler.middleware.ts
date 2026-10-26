@@ -193,6 +193,16 @@ export const globalErrorHandler: ErrorRequestHandler = (
   res: Response,
   _next: NextFunction,
 ): void => {
+  if (res.headersSent || res.writableEnded) {
+    const stackInfo = parseStackTrace(err?.stack);
+    const log = req.log || logger;
+    log.error(
+      { err, origin: stackInfo.origin },
+      `[ErrorHandler] Connection already closed: ${err?.message || "Error"}`,
+    );
+    return;
+  }
+
   let statusCode = DEFAULT_ERROR.statusCode;
   let message = DEFAULT_ERROR.message;
   let fieldErrors: IValidationErrorItem[] | undefined;
@@ -210,11 +220,11 @@ export const globalErrorHandler: ErrorRequestHandler = (
     message = err.message || DEFAULT_ERROR.message;
   }
 
-  const stackInfo = parseStackTrace(err.stack);
+  const stackInfo = parseStackTrace(err?.stack);
   const log = req.log || logger;
   log.error({ err, origin: stackInfo.origin }, `[ErrorHandler] ${message}`);
 
-  const errorName = err.name || (Boom.isBoom(err) ? "BoomError" : "Error");
+  const errorName = err?.name || (Boom.isBoom(err) ? "BoomError" : "Error");
   const responseBody = buildErrorResponse(
     statusCode,
     message,

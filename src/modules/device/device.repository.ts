@@ -51,10 +51,23 @@ export const updateDevicePermissions = async (
   return (await DeviceProfile.findOne({ where: { childId } })) as DeviceProfileInstance | null;
 };
 
+export const updateFcmToken = async (
+  childId: string,
+  fcmToken: string | null,
+): Promise<DeviceProfileInstance | null> => {
+  await DeviceProfile.upsert({
+    childId,
+    fcmToken,
+    lastCapturedAt: new Date(),
+  });
+  return findDeviceProfileForChild(childId);
+};
+
 export const DeviceRepository = {
   findDeviceProfileForChild,
   upsertDeviceProfile,
   updateDevicePermissions,
+  updateFcmToken,
 };
 
 export const DeviceProfileRepository = DeviceRepository;

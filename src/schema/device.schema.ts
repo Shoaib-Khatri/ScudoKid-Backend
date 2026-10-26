@@ -55,8 +55,16 @@ export const upsertDeviceProfileSchema = Joi.object({
   carrier: optionalString(100),
   simState: optionalString(50),
   airplaneModeOn: Joi.boolean().optional(),
+  fcmToken: Joi.string().allow("", null).optional(),
   permissions: permissionsSchema,
 }).unknown(true);
+
+export const updateFcmTokenSchema = Joi.object({
+  fcmToken: Joi.string().trim().required().messages({
+    "string.empty": "FCM token cannot be empty",
+    "any.required": "FCM token is required",
+  }),
+});
 
 export const updateDevicePermissionsSchema = Joi.object({
   permissions: Joi.object()

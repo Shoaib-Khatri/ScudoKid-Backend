@@ -51,6 +51,7 @@ export interface IDeviceProfileAttributes {
   carrier?: string | null;
   simState?: string | null;
   airplaneModeOn?: boolean | null;
+  fcmToken?: string | null;
   permissions?: IPermissionSnapshot | null;
   lastCapturedAt?: Date | null;
   createdAt?: Date;
@@ -93,6 +94,7 @@ export interface IDeviceProfileUploadPayload {
   carrier?: string;
   simState?: string;
   airplaneModeOn?: boolean;
+  fcmToken?: string;
   permissions?: IPermissionSnapshot;
 }
 
