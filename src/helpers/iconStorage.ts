@@ -28,9 +28,38 @@ export const getAppIconPath = (packageName: string): string => {
 };
 
 /**
+ * Checks whether an icon file exists on disk for the given package name,
+ * trying both the sanitized name and dot-to-underscore formats.
+ * Returns the public URL if found, or null otherwise.
+ */
+export const findExistingAppIconUrl = (packageName: string): string | null => {
+  const safePkg = sanitizePackageName(packageName);
+  const candidate1 = `${safePkg}.png`;
+  const candidate2 = `${packageName.replace(/[^a-zA-Z0-9]/g, "_")}.png`;
+  const candidates = Array.from(new Set([candidate1, candidate2]));
+
+  for (const filename of candidates) {
+    const fullPath = path.join(ICONS_DIR, filename);
+    if (fs.existsSync(fullPath)) {
+      try {
+        const stats = fs.statSync(fullPath);
+        if (stats.size > 0) {
+          return `${UPLOAD_URL_PREFIX}/${ICONS_SUBDIR}/${filename}`;
+        }
+      } catch {
+        // continue
+      }
+    }
+  }
+  return null;
+};
+
+/**
  * Returns the public URL path for an app's icon.
  */
 export const getAppIconUrl = (packageName: string): string => {
+  const existing = findExistingAppIconUrl(packageName);
+  if (existing) return existing;
   const safePkg = sanitizePackageName(packageName);
   return `${UPLOAD_URL_PREFIX}/${ICONS_SUBDIR}/${safePkg}.png`;
 };
@@ -39,14 +68,7 @@ export const getAppIconUrl = (packageName: string): string => {
  * Checks whether an icon file already exists on disk and is non-empty.
  */
 export const hasAppIcon = (packageName: string): boolean => {
-  const filePath = getAppIconPath(packageName);
-  if (!fs.existsSync(filePath)) return false;
-  try {
-    const stats = fs.statSync(filePath);
-    return stats.size > 0;
-  } catch {
-    return false;
-  }
+  return findExistingAppIconUrl(packageName) !== null;
 };
 
 /**

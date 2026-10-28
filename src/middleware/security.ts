@@ -20,30 +20,41 @@ const parseAllowedOrigins = (raw: string): string[] => {
 
 const allowedOrigins = parseAllowedOrigins(process.env.ALLOWED_ORIGINS ?? "*");
 
-const isOriginAllowed = (origin?: string): boolean =>
-  !origin || allowedOrigins.includes("*") || allowedOrigins.includes(origin);
+const isOriginAllowed = (origin?: string): boolean => {
+  if (!origin) return true;
+  // Browser sends literal string "null" for file:// local file requests
+  if (origin === "null") return true;
+  // In development, permit localhost and 127.0.0.1 on any port
+  if (process.env.NODE_ENV !== "production") {
+    if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+      return true;
+    }
+  }
+  return allowedOrigins.includes("*") || allowedOrigins.includes(origin);
+};
 
 const helmetOptions: HelmetOptions = {
   contentSecurityPolicy: process.env.NODE_ENV === "production",
   crossOriginEmbedderPolicy: false,
 };
 
-const corsOptions: CorsOptions = {
-  origin: (origin, callback) => {
-    if (isOriginAllowed(origin)) {
-      callback(null, true);
-    } else {
-      callback(Boom.forbidden(`CORS Error: Origin ${origin} not allowed`));
-    }
-  },
-  methods: CORS_METHODS,
-  allowedHeaders: CORS_ALLOWED_HEADERS,
-  credentials: true,
+const corsOptionsDelegate: cors.CorsOptionsDelegate<express.Request> = (req, callback) => {
+  const origin = req.header("Origin");
+  if (isOriginAllowed(origin)) {
+    callback(null, {
+      origin: true,
+      methods: CORS_METHODS,
+      allowedHeaders: CORS_ALLOWED_HEADERS,
+      credentials: origin !== "null",
+    });
+  } else {
+    callback(Boom.forbidden(`CORS Error: Origin ${origin} not allowed`));
+  }
 };
 
 export const applySecurityMiddlewares = (app: Application): void => {
   app.use(helmet(helmetOptions));
-  app.use(cors(corsOptions));
+  app.use(cors(corsOptionsDelegate));
   app.use(express.json({ limit: BODY_PARSER_LIMIT }));
   app.use(express.urlencoded({ extended: true, limit: BODY_PARSER_LIMIT }));
 };

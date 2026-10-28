@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ScudoKid — Parental Control & Policy Enforcement Testing Hub</title>
+  <!-- Google Fonts: Inter & Outfit -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS Play CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- FontAwesome 6 Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Outfit', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              400: '#818cf8',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            },
+            surface: {
+              800: '#1e2230',
+              850: '#171a26',
+              900: '#0f111a',
+              950: '#090a10',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f111a; }
+    ::-webkit-scrollbar-thumb { background: #272c3d; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #4f46e5; }
+    .glass-card {
+      background: rgba(23, 26, 38, 0.75);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .pulse-glow-red {
+      box-shadow: 0 0 25px rgba(239, 68, 68, 0.35);
+    }
+    .pulse-glow-emerald {
+      box-shadow: 0 0 25px rgba(16, 185, 129, 0.25);
+    }
+    @keyframes pulse-subtle {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.85; transform: scale(1.02); }
+    }
+    .animate-pulse-subtle {
+      animation: pulse-subtle 2.5s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="bg-surface-950 text-slate-100 font-sans min-h-screen selection:bg-brand-500 selection:text-white pb-24">
+
+  <!-- Floating Toast Notifications Container -->
+  <div id="toastContainer" class="fixed top-5 right-5 z-50 flex flex-col gap-3 pointer-events-none max-w-md w-full"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="border-b border-white/10 bg-surface-900/80 backdrop-blur-md sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 via-indigo-500 to-purple-500 flex items-center justify-center shadow-lg shadow-brand-500/25">
+          <i class="fa-solid fa-shield-halved text-white text-lg"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-display font-extrabold text-xl tracking-tight text-white">Scudo<span class="text-brand-400">Kid</span></span>
+            <span class="text-[11px] font-semibold bg-brand-500/20 text-brand-300 border border-brand-500/30 px-2 py-0.5 rounded-full">Policy Hub</span>
+          </div>
+          <p class="text-xs text-slate-400">App Blocker & Screen Lock Live Tester</p>
+        </div>
+      </div>
+
+      <!-- Quick Server Health Ping -->
+      <div class="flex items-center gap-4">
+        <div id="serverStatusBadge" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800/80 border border-slate-700 text-xs font-medium text-slate-300">
+          <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span>Checking server...</span>
+        </div>
+        <button onclick="pingServer()" title="Re-check server connection" class="text-slate-400 hover:text-white transition-colors p-2 text-sm">
+          <i class="fa-solid fa-rotate-right"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-8">
+
+    <!-- 1. Credentials & Configuration Panel -->
+    <section class="glass-card rounded-2xl p-6 shadow-2xl relative overflow-hidden">
+      <div class="absolute -top-24 -right-24 w-72 h-72 bg-brand-500/10 rounded-full blur-3xl pointer-events-none"></div>
+      
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-white/5">
+        <div>
+          <h2 class="text-lg font-display font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-sliders text-brand-400"></i>
+            API Configuration & Auth Credentials
+          </h2>
+          <p class="text-xs text-slate-400 mt-1">Configure your Parent JWT token and target Child ID. Values are automatically remembered in your browser.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="fetchLinkedChildren()" class="px-3.5 py-2 rounded-xl bg-brand-600/30 hover:bg-brand-600/50 border border-brand-500/40 text-brand-200 text-xs font-semibold flex items-center gap-2 transition-all hover:scale-[1.02] active:scale-[0.98]">
+            <i class="fa-solid fa-users"></i>
+            <span>Fetch My Children</span>
+          </button>
+          <button onclick="clearSavedCredentials()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-medium transition-all">
+            <i class="fa-regular fa-trash-can mr-1"></i> Reset
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-4 mt-6">
+        <!-- Base URL -->
+        <div class="md:col-span-3">
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+            API Base URL
+          </label>
+          <div class="relative">
+            <i class="fa-solid fa-network-wired absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
+            <input 
+              type="text" 
+              id="baseUrlInput" 
+              value="http://localhost:5000/api/v1" 
+              class="w-full bg-surface-900 border border-slate-700/80 rounded-xl pl-9 pr-3 py-2.5 text-xs font-mono text-slate-200 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all" 
+              placeholder="http://localhost:5000/api/v1"
+            />
+          </div>
+        </div>
+
+        <!-- Parent JWT Token -->
+        <div class="md:col-span-5">
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Parent JWT Token <span class="text-rose-400">*</span>
+            </label>
+            <button type="button" onclick="toggleTokenVisibility()" class="text-[11px] text-slate-400 hover:text-brand-300 transition-colors">
+              <span id="tokenToggleText"><i class="fa-regular fa-eye mr-1"></i>Show</span>
+            </button>
+          </div>
+          <div class="relative">
+            <i class="fa-solid fa-key absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
+            <input 
+              type="password" 
+              id="jwtTokenInput" 
+              class="w-full bg-surface-900 border border-slate-700/80 rounded-xl pl-9 pr-10 py-2.5 text-xs font-mono text-slate-200 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all placeholder:text-slate-600" 
+              placeholder="Paste parent JWT (Bearer eyJhbGciOi...)"
+            />
+            <button onclick="pasteFromClipboard('jwtTokenInput')" title="Paste from clipboard" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-brand-300 p-1 text-xs">
+              <i class="fa-regular fa-paste"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Child ID -->
+        <div class="md:col-span-4">
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+            Child ID (UUID) <span class="text-rose-400">*</span>
+          </label>
+          <div class="relative">
+            <i class="fa-solid fa-child-reaching absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
+            <input 
+              type="text" 
+              id="childIdInput" 
+              class="w-full bg-surface-900 border border-slate-700/80 rounded-xl pl-9 pr-10 py-2.5 text-xs font-mono text-slate-200 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all placeholder:text-slate-600" 
+              placeholder="e.g. c8d2e3f4-5678-4321-9876-abcdef012345"
+            />
+            <button onclick="pasteFromClipboard('childIdInput')" title="Paste from clipboard" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-brand-300 p-1 text-xs">
+              <i class="fa-regular fa-paste"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Detected Children Selector (Auto-populated via GET /child/all) -->
+      <div id="childrenSelectContainer" class="hidden mt-4 pt-4 border-t border-white/5 flex flex-wrap items-center gap-3">
+        <span class="text-xs text-slate-400 flex items-center gap-1.5">
+          <i class="fa-solid fa-id-badge text-brand-400"></i> Discovered Children:
+        </span>
+        <div id="childrenPills" class="flex flex-wrap gap-2"></div>
+      </div>
+    </section>
+
+    <!-- 2. Dual Action Row: Screen Remote Lock (Left) & Quick Stats (Right) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+
+      <!-- Screen Remote Lock Card -->
+      <section class="lg:col-span-6 glass-card rounded-2xl p-6 shadow-2xl relative overflow-hidden flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between pb-4 border-b border-white/5">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center">
+                <i class="fa-solid fa-mobile-screen-button text-lg"></i>
+              </div>
+              <div>
+                <h3 class="text-base font-display font-bold text-white">Device Screen Remote Lock</h3>
+                <p class="text-xs text-slate-400">Instant full-screen kiosk lock & curfew enforcement</p>
+              </div>
+            </div>
+            
+            <button onclick="fetchCurrentPolicies()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium flex items-center gap-1.5 transition-colors">
+              <i class="fa-solid fa-arrows-rotate"></i> Sync State
+            </button>
+          </div>
+
+          <!-- Live Device Lock Status Banner -->
+          <div id="lockStatusBanner" class="my-5 p-4 rounded-xl bg-surface-900 border border-slate-800 flex items-center justify-between transition-all">
+            <div class="flex items-center gap-3.5">
+              <div id="lockIconContainer" class="w-12 h-12 rounded-xl bg-slate-800 text-slate-400 flex items-center justify-center text-xl transition-all">
+                <i class="fa-solid fa-lock-open"></i>
+              </div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs uppercase font-bold tracking-wider text-slate-400">Current Status:</span>
+                  <span id="lockStatusBadge" class="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">UNKNOWN</span>
+                </div>
+                <p id="lockReasonText" class="text-xs text-slate-400 mt-1 italic">Click "Sync State" to query current lock status.</p>
+              </div>
+            </div>
+            <div class="text-right">
+              <span id="lockTimestampText" class="text-[11px] text-slate-400 font-mono">--</span>
+            </div>
+          </div>
+
+          <!-- Lock Reason Input -->
+          <div class="space-y-1.5">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Lock Screen Reason Message (Optional)
+            </label>
+            <div class="relative">
+              <i class="fa-regular fa-comment-dots absolute left-3 top-3 text-slate-500 text-xs"></i>
+              <input 
+                type="text" 
+                id="lockReasonInput" 
+                value="Study time! Please focus on your homework." 
+                class="w-full bg-surface-900 border border-slate-700/80 rounded-xl pl-9 pr-3 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500 transition-all placeholder:text-slate-600" 
+                placeholder="Message displayed on child's phone screen"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- Lock / Unlock Trigger Buttons -->
+        <div class="grid grid-cols-2 gap-3 pt-6 mt-4 border-t border-white/5">
+          <button 
+            id="btnLockDevice" 
+            onclick="setDeviceLock(true)" 
+            class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-red-500/20 transition-all hover:scale-[1.02] active:scale-[0.98]"
+          >
+            <i class="fa-solid fa-lock"></i>
+            <span>Lock Device</span>
+          </button>
+          
+          <button 
+            id="btnUnlockDevice" 
+            onclick="setDeviceLock(false)" 
+            class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition-all hover:scale-[1.02] active:scale-[0.98]"
+          >
+            <i class="fa-solid fa-lock-open"></i>
+            <span>Unlock Device</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Policy & Apps Metric Summary Card -->
+      <section class="lg:col-span-6 glass-card rounded-2xl p-6 shadow-2xl flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between pb-4 border-b border-white/5">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-brand-500/10 border border-brand-500/20 text-brand-400 flex items-center justify-center">
+                <i class="fa-solid fa-chart-pie text-lg"></i>
+              </div>
+              <div>
+                <h3 class="text-base font-display font-bold text-white">Enforcement Summary</h3>
+                <p class="text-xs text-slate-400">Live policy statistics for the target child device</p>
+              </div>
+            </div>
+            
+            <button onclick="fetchAllChildData()" class="px-3 py-1.5 rounded-lg bg-brand-600/20 hover:bg-brand-600/40 border border-brand-500/30 text-brand-300 text-xs font-semibold flex items-center gap-1.5 transition-colors">
+              <i class="fa-solid fa-cloud-arrow-down"></i> Load All
+            </button>
+          </div>
+
+          <!-- Stats Grid -->
+          <div class="grid grid-cols-3 gap-3 my-5">
+            <div class="p-3.5 rounded-xl bg-surface-900 border border-slate-800 text-center">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1">Installed</span>
+              <span id="metricTotalInstalled" class="text-2xl font-display font-extrabold text-white">0</span>
+              <span class="text-[10px] text-slate-400 block mt-0.5">Reported Apps</span>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-surface-900 border border-rose-500/20 text-center relative overflow-hidden">
+              <div class="absolute inset-0 bg-rose-500/5 pointer-events-none"></div>
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-rose-300 block mb-1">Blocked</span>
+              <span id="metricTotalBlocked" class="text-2xl font-display font-extrabold text-rose-400">0</span>
+              <span class="text-[10px] text-rose-300/60 block mt-0.5">Enforced</span>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-surface-900 border border-emerald-500/20 text-center relative overflow-hidden">
+              <div class="absolute inset-0 bg-emerald-500/5 pointer-events-none"></div>
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-emerald-300 block mb-1">Allowed</span>
+              <span id="metricTotalAllowed" class="text-2xl font-display font-extrabold text-emerald-400">0</span>
+              <span class="text-[10px] text-emerald-300/60 block mt-0.5">Unrestricted</span>
+            </div>
+          </div>
+
+          <!-- Quick Manual Package Blocker -->
+          <div class="space-y-1.5 pt-2">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Quick Pre-emptive Package Block / Unblock
+            </label>
+            <div class="flex gap-2">
+              <div class="relative flex-1">
+                <i class="fa-solid fa-box-archive absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
+                <input 
+                  type="text" 
+                  id="manualPackageInput" 
+                  placeholder="e.g. com.zhiliaoapp.musically" 
+                  class="w-full bg-surface-900 border border-slate-700/80 rounded-xl pl-9 pr-3 py-2 text-xs font-mono text-slate-200 focus:outline-none focus:border-brand-500"
+                />
+              </div>
+              <button onclick="blockManualPackage(true)" class="px-3.5 py-2 rounded-xl bg-rose-600/80 hover:bg-rose-600 text-white font-bold text-xs flex items-center gap-1.5 transition-colors">
+                <i class="fa-solid fa-ban"></i> Block
+              </button>
+              <button onclick="blockManualPackage(false)" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs transition-colors">
+                Unblock
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-4 border-t border-white/5 text-[11px] text-slate-400 flex items-center justify-between">
+          <span><i class="fa-solid fa-bolt text-amber-400 mr-1"></i> Dual Delivery: Socket.IO + Silent FCM Push</span>
+          <span id="lastSyncTime">Not synced yet</span>
+        </div>
+      </section>
+    </div>
+
+    <!-- 3. Installed Apps & Interactive Blocking Section -->
+    <section class="glass-card rounded-2xl p-6 shadow-2xl">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-white/5">
+        <div>
+          <h2 class="text-lg font-display font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-cubes text-brand-400"></i>
+            Child Installed Applications (<span id="installedAppsCounter">0</span>)
+          </h2>
+          <p class="text-xs text-slate-400 mt-1">
+            Fetched live via <code class="text-brand-300 bg-brand-500/10 px-1.5 py-0.5 rounded">GET /api/v1/apps/:childId</code>. Click any toggle to send <code class="text-brand-300 bg-brand-500/10 px-1.5 py-0.5 rounded">PATCH /api/v1/apps/:childId/block</code>.
+          </p>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <!-- Search Bar -->
+          <div class="relative w-64">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
+            <input 
+              type="text" 
+              id="appSearchInput" 
+              oninput="filterAppsList()" 
+              placeholder="Search apps or package..." 
+              class="w-full bg-surface-900 border border-slate-700/80 rounded-xl pl-9 pr-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-brand-500 placeholder:text-slate-600"
+            />
+          </div>
+
+          <button onclick="fetchChildInstalledApps()" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-semibold text-xs flex items-center gap-2 shadow-lg shadow-brand-500/20 transition-all hover:scale-[1.02] active:scale-[0.98]">
+            <i class="fa-solid fa-rotate"></i>
+            <span>Refresh Apps</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Category Filter Pills -->
+      <div class="flex items-center gap-2 py-4 overflow-x-auto text-xs">
+        <span class="text-slate-400 font-semibold mr-1">Filter:</span>
+        <button onclick="setCategoryFilter('ALL')" id="filter-ALL" class="category-pill px-3 py-1 rounded-lg bg-brand-600 text-white font-semibold transition-colors">All Apps</button>
+        <button onclick="setCategoryFilter('BLOCKED')" id="filter-BLOCKED" class="category-pill px-3 py-1 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 transition-colors">Blocked Only</button>
+        <button onclick="setCategoryFilter('ALLOWED')" id="filter-ALLOWED" class="category-pill px-3 py-1 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 transition-colors">Allowed Only</button>
+        <button onclick="setCategoryFilter('Social')" id="filter-Social" class="category-pill px-3 py-1 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 transition-colors">Social</button>
+        <button onclick="setCategoryFilter('Game')" id="filter-Game" class="category-pill px-3 py-1 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 transition-colors">Games</button>
+        <button onclick="setCategoryFilter('USER_APP')" id="filter-USER_APP" class="category-pill px-3 py-1 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 transition-colors">User Apps</button>
+        <button onclick="setCategoryFilter('SYSTEM_APP')" id="filter-SYSTEM_APP" class="category-pill px-3 py-1 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 transition-colors">System Apps</button>
+      </div>
+
+      <!-- Apps Grid -->
+      <div id="appsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-2">
+        <!-- Initial Empty State -->
+        <div class="col-span-full py-16 text-center text-slate-400 border border-dashed border-white/10 rounded-2xl bg-surface-900/40">
+          <div class="w-16 h-16 rounded-2xl bg-slate-800 text-slate-500 mx-auto flex items-center justify-center text-2xl mb-3">
+            <i class="fa-solid fa-mobile-screen"></i>
+          </div>
+          <h4 class="text-sm font-bold text-white">No Apps Loaded Yet</h4>
+          <p class="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
+            Ensure your Parent JWT and Child ID are configured above, then click 
+            <span class="text-brand-300 font-semibold cursor-pointer underline" onclick="fetchChildInstalledApps()">Refresh Apps</span> to load live packages from the database.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Real-time Live API Log & JSON Inspector Console -->
+    <section class="glass-card rounded-2xl p-6 shadow-2xl">
+      <div class="flex items-center justify-between pb-4 border-b border-white/5">
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center text-sm">
+            <i class="fa-solid fa-terminal"></i>
+          </div>
+          <div>
+            <h3 class="text-sm font-display font-bold text-white">Live API Request & Response Inspector</h3>
+            <p class="text-[11px] text-slate-400">Real-time HTTP inspector showing exact endpoint, payload, headers, and JSON responses</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button onclick="copyConsoleOutput()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors">
+            <i class="fa-regular fa-copy mr-1"></i> Copy Log
+          </button>
+          <button onclick="clearConsoleLog()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors">
+            <i class="fa-solid fa-eraser mr-1"></i> Clear
+          </button>
+        </div>
+      </div>
+
+      <div class="mt-4 bg-surface-950 border border-slate-800/80 rounded-xl p-4 font-mono text-xs overflow-x-auto max-h-96 min-h-[160px]">
+        <pre id="consoleOutput" class="text-slate-300 leading-relaxed whitespace-pre-wrap">// Ready. API calls will be logged here in real time...</pre>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // ─── Local State & Persistence ──────────────────────────────────────────────
+    const STORAGE_KEYS = {
+      BASE_URL: 'scudokid_test_base_url',
+      TOKEN: 'scudokid_test_parent_token',
+      CHILD_ID: 'scudokid_test_child_id',
+    };
+
+    let allLoadedApps = [];
+    let currentCategoryFilter = 'ALL';
+    let currentLockState = {
+      isDeviceLocked: false,
+      deviceLockedAt: null,
+      deviceLockReason: null,
+      blockedPackages: [],
+    };
+
+    // ─── Lifecycle & Initialization ────────────────────────────────────────────
+    window.addEventListener('DOMContentLoaded', () => {
+      // Restore persisted values
+      const savedBaseUrl = localStorage.getItem(STORAGE_KEYS.BASE_URL);
+      if (savedBaseUrl) document.getElementById('baseUrlInput').value = savedBaseUrl;
+
+      const savedToken = localStorage.getItem(STORAGE_KEYS.TOKEN);
+      if (savedToken) document.getElementById('jwtTokenInput').value = savedToken;
+
+      const savedChildId = localStorage.getItem(STORAGE_KEYS.CHILD_ID);
+      if (savedChildId) document.getElementById('childIdInput').value = savedChildId;
+
+      // Listeners to persist on change
+      document.getElementById('baseUrlInput').addEventListener('input', (e) => {
+        localStorage.setItem(STORAGE_KEYS.BASE_URL, e.target.value.trim());
+      });
+      document.getElementById('jwtTokenInput').addEventListener('input', (e) => {
+        localStorage.setItem(STORAGE_KEYS.TOKEN, e.target.value.trim());
+      });
+      document.getElementById('childIdInput').addEventListener('input', (e) => {
+        localStorage.setItem(STORAGE_KEYS.CHILD_ID, e.target.value.trim());
+      });
+
+      // Quick health check on boot
+      pingServer();
+
+      // If token and childId are already stored, auto-sync
+      if (savedToken && savedChildId) {
+        fetchAllChildData();
+      }
+    });
+
+    // ─── Helper Utilities ──────────────────────────────────────────────────────
+    function getBaseUrl() {
+      let url = document.getElementById('baseUrlInput').value.trim();
+      return url.endsWith('/') ? url.slice(0, -1) : url;
+    }
+
+    function getToken() {
+      let token = document.getElementById('jwtTokenInput').value.trim();
+      if (token.startsWith('Bearer ')) token = token.replace('Bearer ', '').trim();
+      return token;
+    }
+
+    function getChildId() {
+      return document.getElementById('childIdInput').value.trim();
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      toast.className = `p-4 rounded-xl border shadow-xl flex items-start gap-3 transform transition-all duration-300 pointer-events-auto text-xs ${
+        type === 'success' ? 'bg-emerald-950/90 border-emerald-500/40 text-emerald-200' :
+        type === 'error'   ? 'bg-rose-950/90 border-rose-500/40 text-rose-200' :
+        type === 'warn'    ? 'bg-amber-950/90 border-amber-500/40 text-amber-200' :
+                             'bg-slate-900/90 border-brand-500/40 text-brand-200'
+      }`;
+      const icon = 
+        type === 'success' ? 'fa-circle-check text-emerald-400' :
+        type === 'error'   ? 'fa-triangle-exclamation text-rose-400' :
+        type === 'warn'    ? 'fa-circle-exclamation text-amber-400' :
+                             'fa-circle-info text-brand-400';
+
+      toast.innerHTML = `
+        <i class="fa-solid ${icon} text-sm mt-0.5"></i>
+        <div class="flex-1 font-medium">${message}</div>
+        <button onclick="this.parentElement.remove()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      `;
+
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-10px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 4000);
+    }
+
+    function logToConsole(method, url, requestBody, status, responseData, durationMs) {
+      const consoleEl = document.getElementById('consoleOutput');
+      const timestamp = new Date().toLocaleTimeString();
+      const isSuccess = status >= 200 && status < 300;
+      const statusColor = isSuccess ? 'text-emerald-400' : 'text-rose-400';
+
+      const logEntry = `
+[${timestamp}] ${method} ${url} ➔ ${status} (${durationMs}ms)
+─────────────────────────────────────────────────────────────────────────────
+Request Headers:
+  Authorization: Bearer ${getToken() ? '***' + getToken().slice(-8) : '(missing)'}
+  Content-Type: application/json
+${requestBody ? 'Request Body:\n' + JSON.stringify(requestBody, null, 2) + '\n' : ''}
+Response (${status}):
+${JSON.stringify(responseData, null, 2)}
+`;
+      consoleEl.textContent = logEntry.trim();
+    }
+
+    function toggleTokenVisibility() {
+      const input = document.getElementById('jwtTokenInput');
+      const label = document.getElementById('tokenToggleText');
+      if (input.type === 'password') {
+        input.type = 'text';
+        label.innerHTML = '<i class="fa-regular fa-eye-slash mr-1"></i>Hide';
+      } else {
+        input.type = 'password';
+        label.innerHTML = '<i class="fa-regular fa-eye mr-1"></i>Show';
+      }
+    }
+
+    async function pasteFromClipboard(targetInputId) {
+      try {
+        const text = await navigator.clipboard.readText();
+        if (text) {
+          document.getElementById(targetInputId).value = text.trim();
+          document.getElementById(targetInputId).dispatchEvent(new Event('input'));
+          showToast('Pasted from clipboard!', 'success');
+        }
+      } catch (err) {
+        showToast('Clipboard access denied by browser.', 'warn');
+      }
+    }
+
+    function clearSavedCredentials() {
+      localStorage.removeItem(STORAGE_KEYS.TOKEN);
+      localStorage.removeItem(STORAGE_KEYS.CHILD_ID);
+      document.getElementById('jwtTokenInput').value = '';
+      document.getElementById('childIdInput').value = '';
+      showToast('Saved credentials cleared.', 'info');
+    }
+
+    function clearConsoleLog() {
+      document.getElementById('consoleOutput').textContent = '// Console cleared.';
+    }
+
+    function copyConsoleOutput() {
+      const text = document.getElementById('consoleOutput').textContent;
+      navigator.clipboard.writeText(text);
+      showToast('Log copied to clipboard!', 'success');
+    }
+
+    // ─── API Client Wrapper ────────────────────────────────────────────────────
+    async function apiRequest(endpoint, method = 'GET', body = null) {
+      const baseUrl = getBaseUrl();
+      const token = getToken();
+      const url = `${baseUrl}${endpoint}`;
+
+      if (!token) {
+        showToast('Parent JWT Token is missing! Please paste your token first.', 'error');
+        throw new Error('JWT Token Missing');
+      }
+
+      const headers = {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      };
+
+      const startTime = performance.now();
+      try {
+        const response = await fetch(url, {
+          method,
+          headers,
+          ...(body && { body: JSON.stringify(body) }),
+        });
+
+        const duration = Math.round(performance.now() - startTime);
+        const data = await response.json().catch(() => ({ rawText: 'No JSON returned' }));
+
+        logToConsole(method, url, body, response.status, data, duration);
+
+        if (!response.ok) {
+          const errMsg = data?.meta?.message || data?.message || `HTTP ${response.status} Error`;
+          throw new Error(errMsg);
+        }
+
+        return data;
+      } catch (error) {
+        if (error.message !== 'JWT Token Missing') {
+          showToast(error.message, 'error');
+        }
+        throw error;
+      }
+    }
+
+    // ─── Server Ping ───────────────────────────────────────────────────────────
+    async function pingServer() {
+      const badge = document.getElementById('serverStatusBadge');
+      const rootUrl = getBaseUrl().replace('/api/v1', '');
+      try {
+        const res = await fetch(`${rootUrl}/`, { method: 'GET' });
+        if (res.ok) {
+          badge.className = 'flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-950/60 border border-emerald-500/30 text-xs font-medium text-emerald-300';
+          badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span>Server Online</span>';
+        } else {
+          throw new Error();
+        }
+      } catch (e) {
+        badge.className = 'flex items-center gap-2 px-3 py-1.5 rounded-full bg-rose-950/60 border border-rose-500/30 text-xs font-medium text-rose-300';
+        badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-rose-400"></span><span>Server Offline</span>';
+      }
+    }
+
+    // ─── 1. Discover Children (GET /child/all) ──────────────────────────────────
+    async function fetchLinkedChildren() {
+      try {
+        showToast('Fetching your registered children...', 'info');
+        const res = await apiRequest('/child/all', 'GET');
+        const children = res?.data?.children || [];
+
+        if (children.length === 0) {
+          showToast('No children registered under this account yet.', 'warn');
+          return;
+        }
+
+        const container = document.getElementById('childrenSelectContainer');
+        const pillsContainer = document.getElementById('childrenPills');
+        container.classList.remove('hidden');
+        pillsContainer.innerHTML = '';
+
+        children.forEach((child) => {
+          const btn = document.createElement('button');
+          btn.className = 'px-3 py-1.5 rounded-xl bg-surface-900 hover:bg-brand-600/30 border border-slate-700 hover:border-brand-500/50 text-slate-200 text-xs font-medium flex items-center gap-2 transition-all';
+          btn.innerHTML = `
+            <i class="fa-solid fa-child text-brand-400"></i>
+            <span>${child.name || 'Unnamed Child'}</span>
+            <span class="text-[10px] text-slate-400 font-mono">(${child.id.slice(0, 8)}...)</span>
+          `;
+          btn.onclick = () => {
+            document.getElementById('childIdInput').value = child.id;
+            document.getElementById('childIdInput').dispatchEvent(new Event('input'));
+            showToast(`Selected child: ${child.name}`, 'success');
+            fetchAllChildData();
+          };
+          pillsContainer.appendChild(btn);
+        });
+
+        // Auto-select first child if input is empty
+        if (!getChildId() && children[0]?.id) {
+          document.getElementById('childIdInput').value = children[0].id;
+          document.getElementById('childIdInput').dispatchEvent(new Event('input'));
+          fetchAllChildData();
+        }
+
+        showToast(`Found ${children.length} registered child account(s).`, 'success');
+      } catch (err) {
+        // Handled in apiRequest
+      }
+    }
+
+    // ─── 2. Fetch Policies & Lock State (GET /child/:childId/policies) ─────────
+    async function fetchCurrentPolicies() {
+      const childId = getChildId();
+      if (!childId) {
+        showToast('Please enter or select a Child ID first!', 'warn');
+        return;
+      }
+
+      try {
+        const res = await apiRequest(`/child/${childId}/policies`, 'GET');
+        const data = res?.data || {};
+
+        currentLockState = {
+          isDeviceLocked: Boolean(data.isDeviceLocked),
+          deviceLockedAt: data.deviceLockedAt,
+          deviceLockReason: data.deviceLockReason,
+          blockedPackages: Array.isArray(data.blockedPackages) ? data.blockedPackages : [],
+        };
+
+        renderLockStatus();
+        updateMetricCounts();
+        showToast('Policy state synced from backend.', 'success');
+      } catch (err) {
+        // Handled in apiRequest
+      }
+    }
+
+    function renderLockStatus() {
+      const banner = document.getElementById('lockStatusBanner');
+      const badge = document.getElementById('lockStatusBadge');
+      const icon = document.getElementById('lockIconContainer');
+      const reasonEl = document.getElementById('lockReasonText');
+      const timestampEl = document.getElementById('lockTimestampText');
+
+      if (currentLockState.isDeviceLocked) {
+        banner.className = 'my-5 p-4 rounded-xl bg-rose-950/30 border border-rose-500/40 flex items-center justify-between transition-all pulse-glow-red animate-pulse-subtle';
+        badge.className = 'text-xs font-bold px-2 py-0.5 rounded-full bg-rose-500 text-white shadow-sm';
+        badge.textContent = 'LOCKED';
+        icon.className = 'w-12 h-12 rounded-xl bg-rose-500 text-white flex items-center justify-center text-xl shadow-lg shadow-rose-500/30';
+        icon.innerHTML = '<i class="fa-solid fa-lock"></i>';
+        reasonEl.textContent = `Reason: "${currentLockState.deviceLockReason || 'Device locked by parent.'}"`;
+        timestampEl.textContent = currentLockState.deviceLockedAt ? new Date(currentLockState.deviceLockedAt).toLocaleTimeString() : 'Active';
+      } else {
+        banner.className = 'my-5 p-4 rounded-xl bg-emerald-950/20 border border-emerald-500/30 flex items-center justify-between transition-all pulse-glow-emerald';
+        badge.className = 'text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        badge.textContent = 'UNLOCKED / ACTIVE';
+        icon.className = 'w-12 h-12 rounded-xl bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 flex items-center justify-center text-xl';
+        icon.innerHTML = '<i class="fa-solid fa-lock-open"></i>';
+        reasonEl.textContent = 'Device screen is unlocked. Child has normal access.';
+        timestampEl.textContent = 'Normal';
+      }
+    }
+
+    // ─── 3. Lock / Unlock Device (PATCH /child/:childId/lock) ───────────────────
+    async function setDeviceLock(isLocked) {
+      const childId = getChildId();
+      if (!childId) {
+        showToast('Please provide a Child ID first!', 'warn');
+        return;
+      }
+
+      const reason = document.getElementById('lockReasonInput').value.trim() || undefined;
+      const btn = isLocked ? document.getElementById('btnLockDevice') : document.getElementById('btnUnlockDevice');
+      const originalHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Dispatching...';
+
+      try {
+        const payload = {
+          isLocked,
+          ...(isLocked && { reason }),
+        };
+
+        const res = await apiRequest(`/child/${childId}/lock`, 'PATCH', payload);
+        showToast(res?.meta?.message || `Device ${isLocked ? 'locked' : 'unlocked'} successfully!`, 'success');
+
+        // Refresh lock state
+        currentLockState.isDeviceLocked = isLocked;
+        currentLockState.deviceLockedAt = isLocked ? new Date().toISOString() : null;
+        currentLockState.deviceLockReason = isLocked ? (reason || 'Your device is locked by your parent.') : null;
+        renderLockStatus();
+      } catch (err) {
+        // Handled in apiRequest
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+      }
+    }
+
+    // ─── 4. Fetch Child Installed Apps (GET /apps/:childId) ────────────────────
+    async function fetchChildInstalledApps() {
+      const childId = getChildId();
+      if (!childId) {
+        showToast('Please enter or select a Child ID first!', 'warn');
+        return;
+      }
+
+      const grid = document.getElementById('appsGrid');
+      grid.innerHTML = `
+        <div class="col-span-full py-16 text-center text-slate-400">
+          <i class="fa-solid fa-circle-notch fa-spin text-3xl text-brand-400 mb-3 block"></i>
+          <span>Querying installed applications from backend...</span>
+        </div>
+      `;
+
+      try {
+        const res = await apiRequest(`/apps/${childId}`, 'GET');
+        allLoadedApps = res?.data?.apps || [];
+
+        // Also sync policy blocked packages
+        await fetchCurrentPolicies();
+
+        renderAppsList();
+        updateMetricCounts();
+        document.getElementById('lastSyncTime').textContent = `Last synced: ${new Date().toLocaleTimeString()}`;
+        showToast(`Loaded ${allLoadedApps.length} installed apps.`, 'success');
+      } catch (err) {
+        grid.innerHTML = `
+          <div class="col-span-full py-16 text-center text-rose-400 border border-rose-500/20 rounded-2xl bg-rose-950/20">
+            <i class="fa-solid fa-triangle-exclamation text-3xl mb-2 block"></i>
+            <span class="font-bold">Failed to load apps</span>
+            <p class="text-xs text-slate-400 mt-1">${err.message}</p>
+          </div>
+        `;
+      }
+    }
+
+    // ─── 5. Render Apps Grid with Filtering ────────────────────────────────────
+    function renderAppsList() {
+      const grid = document.getElementById('appsGrid');
+      const search = (document.getElementById('appSearchInput').value || '').toLowerCase().trim();
+
+      const filtered = allLoadedApps.filter((app) => {
+        // Search filter
+        const matchSearch =
+          !search ||
+          (app.appName && app.appName.toLowerCase().includes(search)) ||
+          (app.packageName && app.packageName.toLowerCase().includes(search));
+
+        if (!matchSearch) return false;
+
+        // Category filter
+        if (currentCategoryFilter === 'ALL') return true;
+        if (currentCategoryFilter === 'BLOCKED') return Boolean(app.isBlocked);
+        if (currentCategoryFilter === 'ALLOWED') return !app.isBlocked;
+        if (currentCategoryFilter === 'SYSTEM_APP') return Boolean(app.isSystemApp);
+        if (currentCategoryFilter === 'USER_APP') return !app.isSystemApp;
+        if (app.category && app.category.toLowerCase().includes(currentCategoryFilter.toLowerCase())) return true;
+
+        return false;
+      });
+
+      document.getElementById('installedAppsCounter').textContent = filtered.length;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full py-12 text-center text-slate-400 border border-dashed border-white/5 rounded-2xl">
+            <i class="fa-solid fa-filter-circle-xmark text-2xl mb-2 text-slate-500 block"></i>
+            <span>No apps matched the current filter or search criteria.</span>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = filtered.map((app) => {
+        const rawIcon = app.iconUrl || app.icon;
+        const iconUrl = rawIcon ? (rawIcon.startsWith('http') ? rawIcon : `${getBaseUrl().replace('/api/v1', '')}${rawIcon}`) : null;
+        const letter = (app.appName || app.packageName || 'A').charAt(0).toUpperCase();
+
+        return `
+          <div class="p-4 rounded-xl transition-all border ${
+            isBlocked
+              ? 'bg-rose-950/20 border-rose-500/40 shadow-lg shadow-rose-950/30'
+              : 'bg-surface-900/90 border-slate-800 hover:border-slate-700'
+          }">
+            <div class="flex items-start gap-3.5">
+              <!-- App Icon / Fallback -->
+              <div class="w-12 h-12 rounded-xl flex-shrink-0 flex items-center justify-center overflow-hidden border border-white/10 ${
+                isBlocked ? 'bg-rose-900/30 text-rose-300' : 'bg-slate-800 text-brand-300'
+              }">
+                ${
+                  iconUrl
+                    ? `<img src="${iconUrl}" alt="${app.appName}" class="w-full h-full object-cover" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=\\'font-bold text-base\\'>${letter}</span>';" />`
+                    : `<span class="font-bold text-base">${letter}</span>`
+                }
+              </div>
+
+              <!-- App Details -->
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between gap-1">
+                  <h4 class="text-xs font-bold text-white truncate" title="${app.appName || 'Unknown App'}">
+                    ${app.appName || 'Unknown App'}
+                  </h4>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider flex-shrink-0 ${
+                    isBlocked
+                      ? 'bg-rose-500 text-white'
+                      : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                  }">
+                    ${isBlocked ? 'BLOCKED' : 'ALLOWED'}
+                  </span>
+                </div>
+
+                <div class="flex items-center gap-1 mt-0.5 group">
+                  <span class="text-[11px] font-mono text-slate-400 truncate" title="${app.packageName}">
+                    ${app.packageName}
+                  </span>
+                  <button onclick="navigator.clipboard.writeText('${app.packageName}'); showToast('Copied package name!', 'success')" class="text-slate-500 hover:text-brand-300 p-0.5 text-[10px]">
+                    <i class="fa-regular fa-copy"></i>
+                  </button>
+                </div>
+
+                <!-- Metadata Tags -->
+                <div class="flex flex-wrap items-center gap-1.5 mt-2 text-[10px]">
+                  ${
+                    app.category
+                      ? `<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300">${app.category}</span>`
+                      : ''
+                  }
+                  ${
+                    app.versionName
+                      ? `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-mono">v${app.versionName}</span>`
+                      : ''
+                  }
+                  ${
+                    app.isSystemApp
+                      ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20">System</span>`
+                      : ''
+                  }
+                </div>
+              </div>
+            </div>
+
+            <!-- Action Trigger Bar -->
+            <div class="mt-3 pt-3 border-t border-white/5 flex items-center justify-between">
+              <span class="text-[11px] text-slate-400">
+                ${isBlocked && app.blockedAt ? `Blocked at: ${new Date(app.blockedAt).toLocaleTimeString()}` : 'Enforce Policy'}
+              </span>
+
+              <button 
+                id="btn-app-${app.packageName.replace(/[^a-zA-Z0-9]/g, '_')}"
+                onclick="toggleAppBlock('${app.packageName}', ${!isBlocked})" 
+                class="px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
+                  isBlocked
+                    ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700'
+                    : 'bg-rose-600 hover:bg-rose-500 text-white shadow-sm shadow-rose-500/20'
+                }"
+              >
+                <i class="fa-solid ${isBlocked ? 'fa-lock-open' : 'fa-ban'}"></i>
+                <span>${isBlocked ? 'Unblock App' : 'Block App'}</span>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ─── 6. Block / Unblock Specific App (PATCH /apps/:childId/block) ───────────
+    async function toggleAppBlock(packageName, shouldBlock) {
+      const childId = getChildId();
+      if (!childId) {
+        showToast('Please select a Child ID first!', 'warn');
+        return;
+      }
+
+      const buttonId = `btn-app-${packageName.replace(/[^a-zA-Z0-9]/g, '_')}`;
+      const btn = document.getElementById(buttonId);
+      const originalHtml = btn ? btn.innerHTML : null;
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+      }
+
+      try {
+        const payload = {
+          packageName,
+          isBlocked: shouldBlock,
+        };
+
+        const res = await apiRequest(`/apps/${childId}/block`, 'PATCH', payload);
+
+        // Update local array in place for instant snappy responsiveness
+        const appItem = allLoadedApps.find((a) => a.packageName === packageName);
+        if (appItem) {
+          appItem.isBlocked = shouldBlock;
+          appItem.blockedAt = shouldBlock ? new Date().toISOString() : null;
+        }
+
+        // Update currentLockState blockedPackages
+        if (shouldBlock && !currentLockState.blockedPackages.includes(packageName)) {
+          currentLockState.blockedPackages.push(packageName);
+        } else if (!shouldBlock) {
+          currentLockState.blockedPackages = currentLockState.blockedPackages.filter((p) => p !== packageName);
+        }
+
+        renderAppsList();
+        updateMetricCounts();
+
+        showToast(
+          res?.meta?.message || `Package ${packageName} was ${shouldBlock ? 'blocked' : 'unblocked'} successfully!`,
+          'success'
+        );
+      } catch (err) {
+        // Handled in apiRequest
+        if (btn && originalHtml) {
+          btn.disabled = false;
+          btn.innerHTML = originalHtml;
+        }
+      }
+    }
+
+    // ─── 7. Manual Package Block ───────────────────────────────────────────────
+    async function blockManualPackage(shouldBlock) {
+      const input = document.getElementById('manualPackageInput');
+      const packageName = input.value.trim();
+      if (!packageName) {
+        showToast('Please enter an Android package name (e.g. com.instagram.android)', 'warn');
+        return;
+      }
+
+      await toggleAppBlock(packageName, shouldBlock);
+      input.value = '';
+    }
+
+    // ─── 8. Category & Filter Controls ─────────────────────────────────────────
+    function setCategoryFilter(category) {
+      currentCategoryFilter = category;
+      document.querySelectorAll('.category-pill').forEach((pill) => {
+        pill.className = 'category-pill px-3 py-1 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 transition-colors';
+      });
+
+      const activePill = document.getElementById(`filter-${category}`);
+      if (activePill) {
+        activePill.className = 'category-pill px-3 py-1 rounded-lg bg-brand-600 text-white font-semibold transition-colors';
+      }
+
+      renderAppsList();
+    }
+
+    function filterAppsList() {
+      renderAppsList();
+    }
+
+    function updateMetricCounts() {
+      const total = allLoadedApps.length;
+      const blocked = allLoadedApps.filter((a) => Boolean(a.isBlocked)).length;
+      const allowed = total - blocked;
+
+      document.getElementById('metricTotalInstalled').textContent = total;
+      document.getElementById('metricTotalBlocked').textContent = blocked;
+      document.getElementById('metricTotalAllowed').textContent = allowed >= 0 ? allowed : 0;
+    }
+
+    // ─── 9. Combined Load All ──────────────────────────────────────────────────
+    async function fetchAllChildData() {
+      const childId = getChildId();
+      if (!childId) return;
+      await Promise.allSettled([
+        fetchCurrentPolicies(),
+        fetchChildInstalledApps(),
+      ]);
+    }
+  </script>
+</body>
+</html>

@@ -3,7 +3,7 @@ import { AppValidator } from "./validate";
 import { OnboardingRepository } from "../onboarding/onboarding.repository";
 import { emitToUser, emitToDevice } from "../../socket";
 import { SOCKET_EVENTS } from "../../constant/socket";
-import { InstalledAppInstance } from "../../models/InstalledApp";
+import { InstalledApp, InstalledAppInstance } from "../../models/InstalledApp";
 import {
   IInstalledAppPayload,
   ISyncInstalledAppsResponse,
@@ -11,7 +11,13 @@ import {
   IUploadAppIconResponse,
   IBlockAppResponse,
 } from "../../interfaces/app.interface";
-import { processAppIcons, saveAppIcon, saveBinaryAppIcon } from "../../helpers/iconStorage";
+import {
+  processAppIcons,
+  saveAppIcon,
+  saveBinaryAppIcon,
+  hasAppIcon,
+  getAppIconUrl,
+} from "../../helpers/iconStorage";
 import { FirebaseService } from "../../services/firebase.service";
 
 const emitAppInstalled = (parentId: string, payload: Record<string, unknown>): void => {
@@ -73,7 +79,33 @@ export const syncInstalledApps = async (
 
 export const getInstalledApps = async (childId: string): Promise<IInstalledAppsListResponse> => {
   const apps = await AppRepository.findActiveAppsByChild(childId);
-  const serialized = apps.map((app) => app.toJSON() as unknown as IInstalledAppsListResponse["apps"][number]);
+  const toBackfill: Array<{ id: string; icon: string }> = [];
+
+  const serialized = apps.map((app) => {
+    const raw = app.toJSON() as unknown as IInstalledAppsListResponse["apps"][number];
+    let icon = raw.icon || null;
+
+    // If icon is missing in database record, check if it's cached on disk
+    if (!icon && hasAppIcon(raw.packageName)) {
+      icon = getAppIconUrl(raw.packageName);
+      toBackfill.push({ id: raw.id, icon });
+    }
+
+    return {
+      ...raw,
+      icon,
+      iconUrl: icon, // Explicitly provide both `icon` and `iconUrl` so all frontend/mobile clients receive the icon URL
+    };
+  });
+
+  // Asynchronously backfill discovered icons in the database
+  if (toBackfill.length > 0) {
+    Promise.all(
+      toBackfill.map(({ id, icon }) =>
+        InstalledApp.update({ icon }, { where: { id } }).catch(() => {}),
+      ),
+    ).catch(() => {});
+  }
 
   return {
     childId,

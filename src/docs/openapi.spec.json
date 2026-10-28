@@ -1249,7 +1249,14 @@
           "icon": {
             "type": "string",
             "nullable": true,
-            "example": "https://cdn.example.com/icons/whatsapp.png"
+            "example": "/uploads/icons/com.whatsapp.png",
+            "description": "Public URL path to the application icon image hosted on the server"
+          },
+          "iconUrl": {
+            "type": "string",
+            "nullable": true,
+            "example": "/uploads/icons/com.whatsapp.png",
+            "description": "Direct public URL path to download or display the application icon"
           },
           "category": {
             "type": "string",
@@ -3834,6 +3841,57 @@
                     "data": {
                       "$ref": "#/components/schemas/InstalledAppsListResponse"
                     }
+                  }
+                },
+                "example": {
+                  "meta": {
+                    "status": 200,
+                    "message": "Installed apps retrieved successfully."
+                  },
+                  "data": {
+                    "childId": "c8d2e3f4-5678-4321-9876-abcdef012345",
+                    "total": 2,
+                    "apps": [
+                      {
+                        "id": "1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed",
+                        "childId": "c8d2e3f4-5678-4321-9876-abcdef012345",
+                        "packageName": "com.whatsapp",
+                        "appName": "WhatsApp",
+                        "versionName": "2.24.18.77",
+                        "versionCode": 241877,
+                        "icon": "/uploads/icons/com.whatsapp.png",
+                        "iconUrl": "/uploads/icons/com.whatsapp.png",
+                        "category": "Communication",
+                        "isSystemApp": false,
+                        "isBlocked": false,
+                        "blockedAt": null,
+                        "installedAt": "2026-09-01T12:00:00.000Z",
+                        "lastSeenAt": "2026-10-28T20:00:00.000Z",
+                        "uninstalledAt": null,
+                        "createdAt": "2026-09-20T10:00:00.000Z",
+                        "updatedAt": "2026-10-28T20:00:00.000Z"
+                      },
+                      {
+                        "id": "2c8e7acf-ccfe-4c3e-8c6e-bc9efcce5cfe",
+                        "childId": "c8d2e3f4-5678-4321-9876-abcdef012345",
+                        "packageName": "com.instagram.android",
+                        "appName": "Instagram",
+                        "versionName": "352.0.0.44.110",
+                        "versionCode": 3520044,
+                        "icon": "/uploads/icons/com.instagram.android.png",
+                        "iconUrl": "/uploads/icons/com.instagram.android.png",
+                        "category": "Social",
+                        "isSystemApp": false,
+                        "isBlocked": true,
+                        "blockedAt": "2026-10-28T21:30:00.000Z",
+                        "installedAt": "2026-09-10T08:15:00.000Z",
+                        "lastSeenAt": "2026-10-28T20:00:00.000Z",
+                        "uninstalledAt": null,
+                        "createdAt": "2026-09-20T10:00:00.000Z",
+                        "updatedAt": "2026-10-28T21:30:00.000Z"
+                      }
+                    ],
+                    "message": "Installed apps retrieved successfully."
                   }
                 }
               }

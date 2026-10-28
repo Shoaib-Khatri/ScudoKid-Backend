@@ -9,6 +9,7 @@ export interface IInstalledAppAttributes {
   versionName?: string | null;
   versionCode?: number | null;
   icon?: string | null;
+  iconUrl?: string | null;
   category?: string | null;
   isSystemApp: boolean;
   isBlocked: boolean;

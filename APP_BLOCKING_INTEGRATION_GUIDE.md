@@ -17,6 +17,7 @@
    - [2. Fetch Active Policies (`GET /api/v1/child/policies`)](#2-fetch-active-policies-get-apiv1childpolicies)
    - [3. Complete Child 360° Profile (`GET /api/v1/child/:childId`)](#3-complete-child-360-profile-get-apiv1childchildid)
    - [4. Dedicated Child Policies Read (`GET /api/v1/child/:childId/policies`)](#4-dedicated-child-policies-read-get-apiv1childchildidpolicies)
+   - [5. List Child Installed Apps with Icons (`GET /api/v1/apps/:childId`)](#5-list-child-installed-apps-with-icons-get-apiv1appschildid)
 4. [Real-Time WebSocket & Socket.IO Specifications](#4-real-time-websocket--socketio-specifications)
 5. [React Native Child App Implementation](#5-react-native-child-app-implementation)
    - [Step 1: Local Policy Cache Storage (`policyStorage.ts`)](#step-1-local-policy-cache-storage-policystoragets)
@@ -123,33 +124,53 @@ Used by the **Parent App** to remotely block or unblock an application on the ch
 ---
 
 ### 2. Fetch Active Policies (`GET /api/v1/child/policies`)
-Used by the **Child Device** on boot (`BOOT_COMPLETED`), network reconnect, or app launch to reconcile its local blocklist.
+Used by the **Child Device** on boot (`BOOT_COMPLETED`), network reconnect, or app launch to reconcile its local blocklist and remote lock status.
 
 * **Method**: `GET`
 * **Path**: `/api/v1/child/policies`
 * **Headers**: `Authorization: Bearer <CHILD_JWT_TOKEN>`
-* **Success Response (HTTP 200)**:
-  ```json
-  {
-    "meta": {
-      "status": 200,
-      "message": "success"
-    },
-    "data": {
-      "childId": "c8d2e3f4-5678-4321-9876-abcdef012345",
-      "isDeviceLocked": false,
-      "deviceLockedAt": null,
-      "deviceLockReason": null,
-      "blockedPackages": [
-        "com.zhiliaoapp.musically",
-        "com.instagram.android",
-        "com.roblox.client"
-      ],
-      "totalBlocked": 3,
-      "message": "Active policies retrieved successfully."
-    }
+
+#### Complete Response (Active Policies Enforced)
+```json
+{
+  "meta": {
+    "status": 200,
+    "message": "Active child policies retrieved successfully."
+  },
+  "data": {
+    "childId": "c8d2e3f4-5678-4321-9876-abcdef012345",
+    "isDeviceLocked": true,
+    "deviceLockedAt": "2026-10-27T18:00:00.000Z",
+    "deviceLockReason": "Bedtime lock - study hours",
+    "blockedPackages": [
+      "com.zhiliaoapp.musically",
+      "com.instagram.android",
+      "com.roblox.client"
+    ],
+    "totalBlocked": 3,
+    "message": "Active child policies retrieved successfully."
   }
-  ```
+}
+```
+
+#### Complete Response (Clean Slate — Device Unlocked, No Apps Blocked)
+```json
+{
+  "meta": {
+    "status": 200,
+    "message": "Active child policies retrieved successfully."
+  },
+  "data": {
+    "childId": "c8d2e3f4-5678-4321-9876-abcdef012345",
+    "isDeviceLocked": false,
+    "deviceLockedAt": null,
+    "deviceLockReason": null,
+    "blockedPackages": [],
+    "totalBlocked": 0,
+    "message": "Active child policies retrieved successfully."
+  }
+}
+```
 
 ---
 
@@ -231,11 +252,141 @@ Used by the **Parent App** to fetch the child's entire profile in one single req
 ---
 
 ### 4. Dedicated Child Policies Read (`GET /api/v1/child/:childId/policies`)
-Parent reads the active enforcement policies (device lock status and blocked package list) for a child.
+Used by the **Parent App** (or parent dashboard) to inspect the exact active enforcement policy configuration for a specific child device without loading the heavier full app catalog.
 
 * **Method**: `GET`
 * **Path**: `/api/v1/child/:childId/policies`
 * **Headers**: `Authorization: Bearer <PARENT_JWT_TOKEN>`
+
+#### Complete Response (HTTP 200 OK)
+```json
+{
+  "meta": {
+    "status": 200,
+    "message": "Active child policies retrieved successfully."
+  },
+  "data": {
+    "childId": "c8d2e3f4-5678-4321-9876-abcdef012345",
+    "isDeviceLocked": true,
+    "deviceLockedAt": "2026-10-27T18:00:00.000Z",
+    "deviceLockReason": "Bedtime lock - study hours",
+    "blockedPackages": [
+      "com.zhiliaoapp.musically",
+      "com.instagram.android",
+      "com.roblox.client"
+    ],
+    "totalBlocked": 3,
+    "message": "Active child policies retrieved successfully."
+  }
+}
+```
+
+#### Policies Response Field Dictionary
+
+| JSON Field | Type | Description | Example Value |
+| :--- | :--- | :--- | :--- |
+| `meta.status` | `number` | Standardized HTTP status code. | `200` |
+| `meta.message` | `string` | Top-level status / response descriptor. | `"Active child policies retrieved successfully."` |
+| `data.childId` | `string (UUID)` | Unique identifier of the child account/device. | `"c8d2e3f4-5678-4321-9876-abcdef012345"` |
+| `data.isDeviceLocked` | `boolean` | **Master Device Lock State**: `true` if parent has remotely locked child's phone; `false` otherwise. | `true` |
+| `data.deviceLockedAt` | `string (ISO 8601) \| null` | Timestamp when the remote device lock was activated (`null` if unlocked). | `"2026-10-27T18:00:00.000Z"` |
+| `data.deviceLockReason` | `string \| null` | Optional custom reason displayed on child's native lock screen overlay (`null` if unlocked). | `"Bedtime lock - study hours"` |
+| `data.blockedPackages` | `string[]` | **Enforcement Array**: List of Android package names that the native `AccessibilityService` must actively block. | `["com.instagram.android", "com.roblox.client"]` |
+| `data.totalBlocked` | `number` | Convenience counter of active blocked packages in `blockedPackages`. | `2` |
+| `data.message` | `string` | Service execution confirmation message. | `"Active child policies retrieved successfully."` |
+
+---
+
+### 5. List Child Installed Apps with Icons (`GET /api/v1/apps/:childId`)
+
+- **HTTP Method**: `GET`
+- **URL**: `/api/v1/apps/:childId`
+- **Auth**: `Bearer <parent_jwt_token>` (Parent role required)
+- **Description**: Retrieves the complete inventory of active applications reported by the child's device, enriched with server-cached icon paths (`icon` and `iconUrl`).
+
+#### Request Headers
+```http
+GET /api/v1/apps/c8d2e3f4-5678-4321-9876-abcdef012345 HTTP/1.1
+Host: api.scudokid.com
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+```
+
+#### Response (HTTP 200 OK)
+```json
+{
+  "meta": {
+    "status": 200,
+    "message": "Installed apps retrieved successfully."
+  },
+  "data": {
+    "childId": "c8d2e3f4-5678-4321-9876-abcdef012345",
+    "total": 2,
+    "apps": [
+      {
+        "id": "1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed",
+        "childId": "c8d2e3f4-5678-4321-9876-abcdef012345",
+        "packageName": "com.whatsapp",
+        "appName": "WhatsApp",
+        "versionName": "2.24.18.77",
+        "versionCode": 241877,
+        "icon": "/uploads/icons/com.whatsapp.png",
+        "iconUrl": "/uploads/icons/com.whatsapp.png",
+        "category": "Communication",
+        "isSystemApp": false,
+        "isBlocked": false,
+        "blockedAt": null,
+        "installedAt": "2026-09-01T12:00:00.000Z",
+        "lastSeenAt": "2026-10-28T20:00:00.000Z",
+        "uninstalledAt": null,
+        "createdAt": "2026-09-20T10:00:00.000Z",
+        "updatedAt": "2026-10-28T20:00:00.000Z"
+      },
+      {
+        "id": "2c8e7acf-ccfe-4c3e-8c6e-bc9efcce5cfe",
+        "childId": "c8d2e3f4-5678-4321-9876-abcdef012345",
+        "packageName": "com.instagram.android",
+        "appName": "Instagram",
+        "versionName": "352.0.0.44.110",
+        "versionCode": 3520044,
+        "icon": "/uploads/icons/com.instagram.android.png",
+        "iconUrl": "/uploads/icons/com.instagram.android.png",
+        "category": "Social",
+        "isSystemApp": false,
+        "isBlocked": true,
+        "blockedAt": "2026-10-28T21:30:00.000Z",
+        "installedAt": "2026-09-10T08:15:00.000Z",
+        "lastSeenAt": "2026-10-28T20:00:00.000Z",
+        "uninstalledAt": null,
+        "createdAt": "2026-09-20T10:00:00.000Z",
+        "updatedAt": "2026-10-28T21:30:00.000Z"
+      }
+    ],
+    "message": "Installed apps retrieved successfully."
+  }
+}
+```
+
+#### Installed Apps Response Field Dictionary
+
+| Field | Type | Description | Example |
+| :--- | :--- | :--- | :--- |
+| `packageName` | `string` | Unique OS application bundle/package identifier. | `"com.whatsapp"` |
+| `appName` | `string` | Human-readable application title. | `"WhatsApp"` |
+| `icon` | `string \| null` | Server relative path or remote CDN URL for the application icon. | `"/uploads/icons/com.whatsapp.png"` |
+| `iconUrl` | `string \| null` | Direct public URL path to download or render the app icon image. | `"/uploads/icons/com.whatsapp.png"` |
+| `category` | `string \| null` | Application store category (e.g. Social, Games, Productivity). | `"Communication"` |
+| `isSystemApp` | `boolean` | `true` if pre-installed Android OEM system package; `false` for user apps. | `false` |
+| `isBlocked` | `boolean` | Active parental block flag. If `true`, the child device cannot open this app. | `false` |
+| `blockedAt` | `string (ISO 8601) \| null` | Timestamp when the parent last blocked the app (`null` if allowed). | `"2026-10-28T21:30:00.000Z"` |
+
+> [!TIP]
+> **Displaying Icons in Parent UI / Mobile App:**
+> Prefix the `icon` or `iconUrl` with your backend server base origin (e.g., `http://localhost:5000` or `https://api.scudokid.com`):
+> ```javascript
+> const fullIconUrl = app.iconUrl.startsWith('http') 
+>   ? app.iconUrl 
+>   : `${SERVER_URL}${app.iconUrl}`;
+> ```
 
 ---
 

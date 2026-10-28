@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { createServer } from "node:http";
+import path from "node:path";
 import express, { Application, Request, Response } from "express";
 import applySecurityMiddlewares from "./middleware/security";
 import responseMiddleware from "./middleware/response.middleware";
@@ -15,10 +16,12 @@ import { httpLogger } from "./config/logger";
 const app: Application = express();
 const httpServer = createServer(app);
 const PORT = Number(process.env.PORT) || 5000;
+const publicDir = path.resolve(__dirname, "../public");
 
 app.use(httpLogger);
 applySecurityMiddlewares(app); //  Security, CORS, Helmet, and Body Parser Middlewares
 app.use(UPLOAD_URL_PREFIX, serveUploads);
+app.use(express.static(publicDir));
 app.use(docsRouter);
 
 app.get(
