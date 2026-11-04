@@ -1,11 +1,14 @@
 import { Server as HttpServer } from "node:http";
 import { Socket, Server as SocketServer } from "socket.io";
-import { SOCKET_ROOMS } from "../constant/socket";
+import { SOCKET_ROOMS, SOCKET_EVENTS } from "../constant/socket";
 import { resolveAuthenticatedUser } from "../helpers/auth";
 import { Child } from "../models/Child";
+import { DeviceProfile } from "../models/DeviceProfile";
 import { logger } from "../config/logger";
 import { registerDeviceSocketHandlers } from "./handlers/device.socket";
 import { registerAppSocketHandlers } from "./handlers/app.socket";
+import { registerWebsiteSocketHandlers } from "./handlers/website.socket";
+import { registerScreenTimeSocketHandlers } from "./handlers/screenTime.socket";
 import { SocketUser, SocketChild, socketHandshake } from "./handshake";
 
 let io: SocketServer;
@@ -85,6 +88,17 @@ export const initSocket = (httpServer: HttpServer): SocketServer => {
     } else if (child) {
       // Child devices join their own device room for future direct-to-device pushes
       socket.join(SOCKET_ROOMS.device(child.childId));
+
+      // Mark child device as online in DB & notify parent room immediately
+      const now = new Date();
+      Child.update({ isOnline: true, lastSeenAt: now }, { where: { id: child.childId } }).catch(() => {});
+      DeviceProfile.upsert({ childId: child.childId, isOnline: true, lastSeenAt: now, lastCapturedAt: now }).catch(() => {});
+      emitToUser(child.parentId, SOCKET_EVENTS.CHILD_ONLINE_STATUS_CHANGED, {
+        childId: child.childId,
+        childName: child.name,
+        isOnline: true,
+        lastSeenAt: now.toISOString(),
+      });
     } else {
       return;
     }
@@ -92,9 +106,28 @@ export const initSocket = (httpServer: HttpServer): SocketServer => {
     // Register feature event listeners
     registerDeviceSocketHandlers(io, socket);
     registerAppSocketHandlers(io, socket);
+    registerWebsiteSocketHandlers(io, socket);
+    registerScreenTimeSocketHandlers(io, socket);
 
     socket.on("disconnect", () => {
-      // Room cleanup is handled automatically by Socket.IO
+      if (child) {
+        // Delay check to allow reconnects/network handoffs without flickering offline
+        setTimeout(() => {
+          const deviceRoom = io?.sockets.adapter.rooms.get(SOCKET_ROOMS.device(child.childId));
+          const hasRemainingSockets = Boolean(deviceRoom && deviceRoom.size > 0);
+          if (!hasRemainingSockets) {
+            const now = new Date();
+            Child.update({ isOnline: false, lastSeenAt: now }, { where: { id: child.childId } }).catch(() => {});
+            DeviceProfile.update({ isOnline: false, lastSeenAt: now }, { where: { childId: child.childId } }).catch(() => {});
+            emitToUser(child.parentId, SOCKET_EVENTS.CHILD_ONLINE_STATUS_CHANGED, {
+              childId: child.childId,
+              childName: child.name,
+              isOnline: false,
+              lastSeenAt: now.toISOString(),
+            });
+          }
+        }, 1000);
+      }
     });
   });
 

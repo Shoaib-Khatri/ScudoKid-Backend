@@ -34,11 +34,12 @@ export const globalValidationMiddleware = (req: Request, _res: Response, next: N
   const { schema, params: pathParams } = matched;
 
   const runValidation = () => {
-    // If a file was uploaded, attach its URL to req.body.image and req.body.icon
+    // If a file was uploaded, attach its URL to req.body.image, req.body.icon, and req.body.audioUrl
     if (req.file) {
       const publicUrl = `${UPLOAD_URL_PREFIX}/${req.file.filename}`;
       req.body.image = publicUrl;
       req.body.icon = publicUrl;
+      req.body.audioUrl = publicUrl;
     }
 
     // Determine what to validate: body for POST/PUT/PATCH, query for GET/DELETE

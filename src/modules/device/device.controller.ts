@@ -43,11 +43,42 @@ export const uploadDeviceProfileHandler = asyncHandler(
       simState: req.body.simState,
       airplaneModeOn: req.body.airplaneModeOn,
       permissions: req.body.permissions,
+      isOnline: req.body.isOnline,
     };
 
     const result = await DeviceService.uploadDeviceProfile(childId, payload, parentId);
 
     respond(res, result, 201);
+  },
+);
+
+export const updateDeviceOnlineStatusHandler = asyncHandler(
+  async (req: Request, res: Response): Promise<void> => {
+    const childId = req.child!.childId;
+    const parentId = req.child!.parentId;
+
+    const result = await DeviceService.updateDeviceOnlineStatus(childId, parentId, {
+      isOnline: Boolean(req.body.isOnline),
+      networkType: req.body.networkType,
+      wifiSsid: req.body.wifiSsid,
+    });
+
+    respond(res, result, 200);
+  },
+);
+
+export const updateDeviceBatteryHandler = asyncHandler(
+  async (req: Request, res: Response): Promise<void> => {
+    const childId = req.child!.childId;
+    const parentId = req.child!.parentId;
+
+    const result = await DeviceService.updateDeviceBattery(childId, parentId, {
+      batteryLevel: req.body.batteryLevel,
+      isCharging: req.body.isCharging,
+      powerSource: req.body.powerSource,
+    });
+
+    respond(res, result, 200);
   },
 );
 

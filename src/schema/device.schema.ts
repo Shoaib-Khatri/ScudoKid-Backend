@@ -57,6 +57,26 @@ export const upsertDeviceProfileSchema = Joi.object({
   airplaneModeOn: Joi.boolean().optional(),
   fcmToken: Joi.string().allow("", null).optional(),
   permissions: permissionsSchema,
+  isOnline: Joi.boolean().optional(),
+}).unknown(true);
+
+export const updateDeviceOnlineStatusSchema = Joi.object({
+  isOnline: Joi.boolean().required().messages({
+    "any.required": "isOnline boolean flag is required",
+  }),
+  networkType: optionalString(20),
+  wifiSsid: optionalString(64),
+}).unknown(true);
+
+export const updateDeviceBatterySchema = Joi.object({
+  batteryLevel: Joi.number().integer().min(0).max(100).required().messages({
+    "number.base": "batteryLevel must be a number between 0 and 100",
+    "number.min": "batteryLevel cannot be less than 0",
+    "number.max": "batteryLevel cannot exceed 100",
+    "any.required": "batteryLevel is required",
+  }),
+  isCharging: Joi.boolean().optional(),
+  powerSource: optionalString(20),
 }).unknown(true);
 
 export const updateFcmTokenSchema = Joi.object({

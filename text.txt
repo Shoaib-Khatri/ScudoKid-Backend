@@ -1,0 +1,47 @@
+
+Detailed App & Web Activity Telemetry
+
+We already have real-time tracking of the currently open app (POST /apps/foreground), cumulative daily screen time (POST /apps/usage), website visit tracking, and category blocking.
+We can enhance this with Session Timelines (e.g., exact times an app was opened and closed throughout the day) or Frequent Switch Alerts (alerting parents if a child rapidly switches away from an app when approached).
+
+
+📍 Live Location Tracking & Geofencing (Highest Priority)
+Currently, ScudoKid tracks device battery, internet, apps, and web activity, but does not yet track physical location.
+
+Real-Time GPS Location: Child device streams coordinates (latitude, longitude, accuracy, speed, altitude, timestamp).
+Geofenced Safe Zones (Home, School, Playground):
+Parent defines geographic safe zones (center coordinates + radius in meters).
+Instant socket & push alerts when the child enters or exits a safe zone ("Leo arrived at School at 8:15 AM").
+Location History & Route Playback: Parents can review the child's movement history and travel routes over the past 7–30 days.
+
+
+🛑 Instant "Pause All Devices" / "Family Time"
+A single master switch on the parent dashboard to instantly freeze/lock all linked children's devices simultaneously (e.g. for dinner time, study hour, or bedtime).
+Overrides regular schedules until the parent taps "Resume".
+
+
+🛡️ Anti-Tamper & Permission Revocation Watchdog
+Permission Watchdog: If the child turns off Accessibility service, Usage Access, or Device Admin permissions in Android settings, the app immediately detects it and triggers a critical warning alert to the parent.
+App Uninstall Prevention / Alert: Prevents unauthorized uninstallation or notifies the parent the moment the ScudoKid service is disabled.
+Device Inactive / Heartbeat Timeout: If a paired device has not connected or sent a heartbeat in over 60 minutes, automatically alert the parent that the phone may be turned off or out of battery.
+
+
+📞 Call & SMS Safety Monitoring (Android)
+Call Logs Feed: Inspect incoming, outgoing, and missed calls with contact names, phone numbers, call durations, and timestamps.
+Emergency Whitelist Contacts: Define phone numbers (e.g., Mom, Dad, 911/112) that the child can always call, even when their phone is locked or daily screen time limit is reached.
+Unknown Caller Alert: Notify parent if child receives frequent calls or messages from unsaved numbers.
+
+
+🔍 SafeSearch & YouTube Restricted Mode Enforcement
+Enforced SafeSearch: Automatically inject SafeSearch flags on Google, Bing, Yahoo, and DuckDuckGo searches.
+YouTube Restricted Mode: Force YouTube to filter out mature and potentially adult videos across browsers and apps.
+Search Query History: Log search queries entered by the child in mobile browsers.
+
+
+8. 📊 Comprehensive Weekly Child Safety Digest (PDF / Dashboard)
+A weekly executive report comparing screen time week-over-week.
+Highlights:
+Top 3 most used apps.
+Number of blocked website attempts.
+Bedtime routine compliance rate.
+Average daily unlock count.

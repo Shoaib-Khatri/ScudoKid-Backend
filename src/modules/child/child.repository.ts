@@ -1,6 +1,8 @@
 import { DeviceProfile } from "../../models/DeviceProfile";
 import { InstalledApp } from "../../models/InstalledApp";
+import { BlockedCategory } from "../../models/BlockedCategory";
 import { Child, ChildInstance } from "../../models/Child";
+import { WebsiteRepository } from "../website/website.repository";
 
 export const findAllChildrenByParentId = async (parentId: string): Promise<ChildInstance[]> => {
   return (await Child.findAll({
@@ -73,10 +75,15 @@ export const updateChildLockStatus = async (
 
 export const findChildPolicies = async (
   childId: string,
-): Promise<{ child: ChildInstance | null; blockedPackages: string[] }> => {
-  const [child, blockedApps] = await Promise.all([
+): Promise<{
+  child: ChildInstance | null;
+  blockedPackages: string[];
+  blockedWebsites: string[];
+  blockedCategories: string[];
+}> => {
+  const [child, blockedApps, blockedWebsites, blockedCategories] = await Promise.all([
     Child.findByPk(childId, {
-      attributes: ["id", "isDeviceLocked", "deviceLockedAt", "deviceLockReason"],
+      attributes: ["id", "isDeviceLocked", "deviceLockedAt", "deviceLockReason", "isOnline", "lastSeenAt"],
     }),
     InstalledApp.findAll({
       where: {
@@ -86,11 +93,21 @@ export const findChildPolicies = async (
       },
       attributes: ["packageName"],
     }),
+    WebsiteRepository.resolveAllBlockedDomainsForChild(childId),
+    BlockedCategory.findAll({
+      where: {
+        childId,
+        isBlocked: true,
+      },
+      attributes: ["name"],
+    }),
   ]);
 
   return {
     child: child as ChildInstance | null,
     blockedPackages: blockedApps.map((app) => app.packageName),
+    blockedWebsites,
+    blockedCategories: blockedCategories.map((c) => c.name),
   };
 };
 

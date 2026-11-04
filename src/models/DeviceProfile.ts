@@ -176,6 +176,15 @@ export const defineDeviceProfile = (
         type: DataTypes.JSONB,
         allowNull: true,
       },
+      isOnline: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false,
+      },
+      lastSeenAt: {
+        type: DataTypes.DATE,
+        allowNull: true,
+      },
       lastCapturedAt: {
         type: DataTypes.DATE,
         allowNull: true,

@@ -4,12 +4,28 @@ import { IChildAttributes, IChildCreationAttributes } from "../interfaces/onboar
 import type { UserInstance } from "./User";
 import type { DeviceProfileInstance } from "./DeviceProfile";
 import type { InstalledAppInstance } from "./InstalledApp";
+import type { BlockedWebsiteInstance } from "./BlockedWebsite";
+import type { BlockedCategoryInstance } from "./BlockedCategory";
+import type { WebsiteAccessLogInstance } from "./WebsiteAccessLog";
+import type { ScreenTimePolicyInstance } from "./ScreenTimePolicy";
+import type { ScreenTimeRoutineInstance } from "./ScreenTimeRoutine";
+import type { ScreenTimeUsageInstance } from "./ScreenTimeUsage";
+import type { ScreenTimeRequestInstance } from "./ScreenTimeRequest";
+import type { AppDailyUsageInstance } from "./AppDailyUsage";
 
 export type ChildInstance = Model<IChildAttributes, IChildCreationAttributes> &
   IChildAttributes & {
     parent?: UserInstance;
     deviceProfile?: DeviceProfileInstance | null;
     installedApps?: InstalledAppInstance[];
+    appDailyUsages?: AppDailyUsageInstance[];
+    blockedWebsites?: BlockedWebsiteInstance[];
+    blockedCategories?: BlockedCategoryInstance[];
+    websiteAccessLogs?: WebsiteAccessLogInstance[];
+    screenTimePolicy?: ScreenTimePolicyInstance | null;
+    screenTimeRoutines?: ScreenTimeRoutineInstance[];
+    screenTimeUsages?: ScreenTimeUsageInstance[];
+    screenTimeRequests?: ScreenTimeRequestInstance[];
   };
 
 export type Child = ChildInstance;
@@ -89,6 +105,15 @@ export const defineChild = (sequelizeInstance: Sequelize = sequelize): ChildMode
         type: DataTypes.STRING(255),
         allowNull: true,
       },
+      isOnline: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false,
+      },
+      lastSeenAt: {
+        type: DataTypes.DATE,
+        allowNull: true,
+      },
     } as any,
     {
       tableName: "children",
@@ -98,4 +123,3 @@ export const defineChild = (sequelizeInstance: Sequelize = sequelize): ChildMode
 };
 
 export const Child = defineChild(sequelize);
-export default Child;

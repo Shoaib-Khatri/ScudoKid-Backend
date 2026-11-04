@@ -1,6 +1,6 @@
 import express, { Application } from "express";
 import helmet, { HelmetOptions } from "helmet";
-import cors, { CorsOptions } from "cors";
+import cors from "cors";
 import Boom from "@hapi/boom";
 import { BODY_PARSER_LIMIT } from "../config/env";
 

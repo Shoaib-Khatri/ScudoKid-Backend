@@ -6,6 +6,7 @@ import { emitToDevice, emitToUser } from "../../socket";
 import { SOCKET_EVENTS } from "../../constant/socket";
 import { FirebaseService } from "../../services/firebase.service";
 import { IChildPoliciesResponse } from "../../interfaces/child.interface";
+import { ScreenTimeService } from "../screenTime/screenTime.service";
 
 export const formatChildWithProfile = (child: ChildInstance) => {
   const childJson = child.toJSON ? child.toJSON() : (child as any);
@@ -15,9 +16,13 @@ export const formatChildWithProfile = (child: ChildInstance) => {
 
   const batteryLevel = profile?.batteryLevel ?? childJson.deviceInfo?.batteryLevel ?? null;
   const isCharging = profile?.isCharging ?? childJson.deviceInfo?.isCharging ?? null;
+  const isOnline = Boolean(childJson.isOnline || profile?.isOnline);
+  const lastSeenAt = childJson.lastSeenAt || profile?.lastSeenAt || null;
 
   const result: Record<string, any> = {
     ...childJson,
+    isOnline,
+    lastSeenAt,
     battery:
       batteryLevel !== null ? { level: batteryLevel, isCharging: Boolean(isCharging) } : null,
     monitoring,
@@ -130,17 +135,30 @@ export const lockChildDevice = async (
  * Returns active enforcement policies for a child device:
  * - Device remote lock status (isDeviceLocked, deviceLockedAt, deviceLockReason)
  * - Blocked application package names
+ * - Blocked website domains (individual rules + preset category domains)
+ * - Active blocked categories
  */
 export const getChildPolicies = async (childId: string): Promise<IChildPoliciesResponse> => {
-  const { child, blockedPackages } = await ChildRepository.findChildPolicies(childId);
+  const [{ child, blockedPackages, blockedWebsites, blockedCategories }, screenTime] =
+    await Promise.all([
+      ChildRepository.findChildPolicies(childId),
+      ScreenTimeService.calculateSummary(childId),
+    ]);
 
   return {
     childId,
+    isOnline: Boolean(child?.isOnline),
+    lastSeenAt: child?.lastSeenAt || null,
     isDeviceLocked: Boolean(child?.isDeviceLocked),
     deviceLockedAt: child?.deviceLockedAt || null,
     deviceLockReason: child?.deviceLockReason || null,
     blockedPackages,
     totalBlocked: blockedPackages.length,
+    blockedWebsites,
+    totalBlockedWebsites: blockedWebsites.length,
+    blockedCategories,
+    totalBlockedCategories: blockedCategories.length,
+    screenTime,
     message: "Active child policies retrieved successfully.",
   };
 };

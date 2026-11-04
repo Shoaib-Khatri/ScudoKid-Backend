@@ -1,4 +1,5 @@
 import { DeviceProfile, DeviceProfileInstance } from "../../models/DeviceProfile";
+import { Child } from "../../models/Child";
 import {
   IDeviceProfileUploadPayload,
   IPermissionSnapshot,
@@ -15,18 +16,31 @@ export const upsertDeviceProfile = async (
   payload: IDeviceProfileUploadPayload,
 ): Promise<DeviceProfileInstance | null> => {
   const existing = await DeviceProfile.findOne({ where: { childId } });
+  const now = new Date();
 
   const permissions = {
     ...(existing?.permissions || {}),
     ...(payload.permissions || {}),
   };
 
+  const isOnline = payload.isOnline !== undefined ? payload.isOnline : true;
+
   await DeviceProfile.upsert({
     childId,
     ...payload,
+    isOnline,
+    lastSeenAt: now,
     permissions,
-    lastCapturedAt: new Date(),
+    lastCapturedAt: now,
   });
+
+  await Child.update(
+    {
+      isOnline,
+      lastSeenAt: now,
+    },
+    { where: { id: childId } },
+  );
 
   return (await DeviceProfile.findOne({ where: { childId } })) as DeviceProfileInstance | null;
 };
@@ -63,11 +77,54 @@ export const updateFcmToken = async (
   return findDeviceProfileForChild(childId);
 };
 
+export const updateOnlineStatus = async (
+  childId: string,
+  isOnline: boolean,
+  extra?: { networkType?: string; wifiSsid?: string },
+): Promise<{ isOnline: boolean; lastSeenAt: Date }> => {
+  const lastSeenAt = new Date();
+  await Promise.all([
+    Child.update({ isOnline, lastSeenAt }, { where: { id: childId } }),
+    DeviceProfile.upsert({
+      childId,
+      isOnline,
+      lastSeenAt,
+      ...(extra?.networkType ? { networkType: extra.networkType } : {}),
+      ...(extra?.wifiSsid ? { wifiSsid: extra.wifiSsid } : {}),
+      lastCapturedAt: lastSeenAt,
+    }),
+  ]);
+  return { isOnline, lastSeenAt };
+};
+
+export const updateBatteryStatus = async (
+  childId: string,
+  batteryLevel: number,
+  isCharging?: boolean,
+  powerSource?: string,
+): Promise<{ batteryLevel: number; isCharging: boolean; powerSource: string | null; lastCapturedAt: Date }> => {
+  const lastCapturedAt = new Date();
+  const charging = isCharging !== undefined ? Boolean(isCharging) : false;
+  const source = powerSource || null;
+
+  await DeviceProfile.upsert({
+    childId,
+    batteryLevel,
+    isCharging: charging,
+    ...(source ? { powerSource: source } : {}),
+    lastCapturedAt,
+  });
+
+  return { batteryLevel, isCharging: charging, powerSource: source, lastCapturedAt };
+};
+
 export const DeviceRepository = {
   findDeviceProfileForChild,
   upsertDeviceProfile,
   updateDevicePermissions,
   updateFcmToken,
+  updateOnlineStatus,
+  updateBatteryStatus,
 };
 
 export const DeviceProfileRepository = DeviceRepository;

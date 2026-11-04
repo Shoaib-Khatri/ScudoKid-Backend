@@ -53,6 +53,8 @@ export interface IDeviceProfileAttributes {
   airplaneModeOn?: boolean | null;
   fcmToken?: string | null;
   permissions?: IPermissionSnapshot | null;
+  isOnline?: boolean;
+  lastSeenAt?: Date | null;
   lastCapturedAt?: Date | null;
   createdAt?: Date;
   updatedAt?: Date;
@@ -96,6 +98,35 @@ export interface IDeviceProfileUploadPayload {
   airplaneModeOn?: boolean;
   fcmToken?: string;
   permissions?: IPermissionSnapshot;
+  isOnline?: boolean;
+}
+
+export interface IDeviceOnlineStatusUploadPayload {
+  isOnline: boolean;
+  networkType?: string;
+  wifiSsid?: string;
+}
+
+export interface IDeviceOnlineStatusResponse {
+  childId: string;
+  isOnline: boolean;
+  lastSeenAt: Date | string;
+  message: string;
+}
+
+export interface IDeviceBatteryUploadPayload {
+  batteryLevel: number;
+  isCharging?: boolean;
+  powerSource?: string;
+}
+
+export interface IDeviceBatteryResponse {
+  childId: string;
+  batteryLevel: number;
+  isCharging: boolean;
+  powerSource: string | null;
+  isLowBattery: boolean;
+  message: string;
 }
 
 // ==================== MONITORING DERIVATION ====================

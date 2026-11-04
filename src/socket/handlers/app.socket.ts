@@ -2,17 +2,19 @@ import { Socket, Server as SocketServer } from "socket.io";
 import { SocketChild } from "../handshake";
 import { emitToUser } from "../index";
 import { AppService } from "../../modules/app/app.service";
-import { IInstalledAppPayload } from "../../interfaces/app.interface";
+import {
+  IInstalledAppPayload,
+  IAppForegroundPayload,
+  ISyncAppUsagePayload,
+} from "../../interfaces/app.interface";
+import { SOCKET_EVENTS } from "../../constant/socket";
 
 type AckResponse = (res: { success: boolean; data?: unknown; error?: string }) => void;
 
 /**
- * Listens for live install/uninstall events and block policy acknowledgements
- * that the child app emits. Only wired up for authenticated child-device sockets.
- *
- * childId/parentId come from the authenticated socket (set during the
- * handshake), never from the client payload — a child device can only ever
- * report changes for itself.
+ * Listens for live install/uninstall events, foreground app changes,
+ * app usage syncs, and block policy acknowledgements that the child app emits.
+ * Only wired up for authenticated child-device sockets.
  */
 export const registerAppSocketHandlers = (_io: SocketServer, socket: Socket): void => {
   const child = socket.data.child as SocketChild | undefined;
@@ -66,6 +68,48 @@ export const registerAppSocketHandlers = (_io: SocketServer, socket: Socket): vo
       }
     },
   );
+
+  // Real-time foreground app opened, switched, or closed
+  const handleForegroundChanged = async (
+    payload: IAppForegroundPayload,
+    ack?: AckResponse,
+  ) => {
+    try {
+      const result = await AppService.recordForegroundApp(
+        child.childId,
+        child.parentId,
+        child.name,
+        payload || {},
+      );
+      ack?.({ success: true, data: result });
+    } catch (error) {
+      ack?.({ success: false, error: error instanceof Error ? error.message : "Unknown error" });
+    }
+  };
+
+  socket.on(SOCKET_EVENTS.APP_FOREGROUND_CHANGED, handleForegroundChanged);
+  socket.on("app:foreground_changed", handleForegroundChanged);
+
+  // Real-time or periodic app usage telemetry sync
+  const handleAppUsageSync = async (
+    payload: ISyncAppUsagePayload,
+    ack?: AckResponse,
+  ) => {
+    try {
+      const result = await AppService.syncAppUsage(
+        child.childId,
+        child.parentId,
+        child.name,
+        payload || { apps: [] },
+      );
+      ack?.({ success: true, data: result });
+    } catch (error) {
+      ack?.({ success: false, error: error instanceof Error ? error.message : "Unknown error" });
+    }
+  };
+
+  socket.on(SOCKET_EVENTS.APP_USAGE_SYNCED, handleAppUsageSync);
+  socket.on("app:usage_sync", handleAppUsageSync);
 };
 
 export default registerAppSocketHandlers;

@@ -1,6 +1,7 @@
-import { AppRepository } from "./app.repository";
+import { AppRepository, getTodayDateString } from "./app.repository";
 import { AppValidator } from "./validate";
 import { OnboardingRepository } from "../onboarding/onboarding.repository";
+import { NotificationService } from "../notification/notification.service";
 import { emitToUser, emitToDevice } from "../../socket";
 import { SOCKET_EVENTS } from "../../constant/socket";
 import { InstalledApp, InstalledAppInstance } from "../../models/InstalledApp";
@@ -10,6 +11,10 @@ import {
   IInstalledAppsListResponse,
   IUploadAppIconResponse,
   IBlockAppResponse,
+  IAppForegroundPayload,
+  ISyncAppUsagePayload,
+  IChildAppUsageResponse,
+  ICurrentAppResponse,
 } from "../../interfaces/app.interface";
 import {
   processAppIcons,
@@ -153,6 +158,20 @@ export const recordAppInstalled = async (
     message: `${childName} installed ${payload.appName}.`,
   });
 
+  NotificationService.dispatchNotification({
+    parentId,
+    childId,
+    type: "NEW_APP_INSTALLED",
+    title: "New App Installed",
+    message: `${childName} installed a new app: ${payload.appName}.`,
+    severity: "info",
+    data: {
+      packageName: payload.packageName,
+      appName: payload.appName,
+      category: payload.category,
+    },
+  }).catch(() => {});
+
   return app;
 };
 
@@ -204,13 +223,6 @@ export const uploadAppIcon = async (
 
 /**
  * Remotely blocks or unblocks an app on a child's device.
- * Ensures:
- * 1. Checks that child belongs to parent.
- * 2. Persists the block status to database.
- * 3. Instant Socket dispatch to the child device (if app is foreground and connected).
- * 4. High-Priority FCM silent data push to child device (wakes up phone if screen is off,
- *    or queues in Google cloud with TTL if phone is turned off).
- * 5. Emits real-time update to parent socket room so all parent sessions stay in sync.
  */
 export const blockApp = async (
   parentId: string,
@@ -237,7 +249,7 @@ export const blockApp = async (
   // 1. Instant Socket delivery (if child device socket is connected)
   emitToDevice(childId, eventName, commandPayload);
 
-  // 2. High-priority FCM silent data push (wakes device from Doze mode if screen off, queues in FCM if phone off)
+  // 2. High-priority FCM silent data push
   await FirebaseService.sendDataPushToChild(childId, pushType, commandPayload);
 
   // 3. Notify parent socket room
@@ -257,6 +269,104 @@ export const blockApp = async (
   };
 };
 
+/**
+ * Handles real-time foreground app change reporting from the child device.
+ */
+export const recordForegroundApp = async (
+  childId: string,
+  parentId: string,
+  childName: string,
+  rawPayload: IAppForegroundPayload,
+): Promise<ICurrentAppResponse> => {
+  const payload = AppValidator.ensureForegroundPayload(rawPayload);
+
+  const currentApp = await AppRepository.setForegroundApp(
+    childId,
+    payload.packageName,
+    payload.appName,
+    payload.category,
+    payload.openedAt,
+    payload.isClosed,
+  );
+
+  const timestamp = new Date().toISOString();
+
+  // Emit real-time notification to the parent's socket room
+  emitToUser(parentId, SOCKET_EVENTS.CHILD_CURRENT_APP_CHANGED, {
+    childId,
+    childName,
+    currentApp,
+    timestamp,
+  });
+
+  return {
+    childId,
+    currentlyOpenApp: currentApp,
+    message: currentApp
+      ? `${currentApp.appName || currentApp.packageName} is currently active.`
+      : "No app is currently active in the foreground.",
+  };
+};
+
+/**
+ * Synchronizes daily app usage stats from the child device.
+ */
+export const syncAppUsage = async (
+  childId: string,
+  parentId: string,
+  childName: string,
+  rawPayload: ISyncAppUsagePayload,
+): Promise<IChildAppUsageResponse> => {
+  const payload = AppValidator.ensureSyncUsagePayload(rawPayload);
+  const targetDate = payload.date || getTodayDateString();
+
+  const usageResponse = await AppRepository.recordAppUsage(childId, targetDate, payload.apps);
+
+  // Notify parent socket room of updated usage breakdown
+  emitToUser(parentId, SOCKET_EVENTS.CHILD_APP_USAGE_UPDATED, {
+    childId,
+    childName,
+    date: usageResponse.date,
+    totalUsageSeconds: usageResponse.totalUsageSeconds,
+    totalUsageMinutes: usageResponse.totalUsageMinutes,
+    appsCount: usageResponse.apps.length,
+    timestamp: new Date().toISOString(),
+  });
+
+  return usageResponse;
+};
+
+/**
+ * Retrieves daily app usage for a child (parent endpoint).
+ */
+export const getChildAppUsage = async (
+  parentId: string,
+  childId: string,
+  date?: string,
+): Promise<IChildAppUsageResponse> => {
+  await OnboardingRepository.findChildForParentOrThrow(childId, parentId);
+  return AppRepository.getDailyAppUsage(childId, date);
+};
+
+/**
+ * Retrieves the currently open app for a child (parent endpoint).
+ */
+export const getCurrentOpenApp = async (
+  parentId: string,
+  childId: string,
+): Promise<ICurrentAppResponse> => {
+  await OnboardingRepository.findChildForParentOrThrow(childId, parentId);
+  const currentlyOpenApp = await AppRepository.getCurrentlyOpenApp(childId);
+
+  return {
+    childId,
+    currentlyOpenApp,
+    message: currentlyOpenApp
+      ? `${currentlyOpenApp.appName || currentlyOpenApp.packageName} is currently open.`
+      : "No app is currently active in the foreground.",
+  };
+};
+
 export const AppService = {
   syncInstalledApps,
   getInstalledApps,
@@ -265,7 +375,10 @@ export const AppService = {
   recordAppUninstalled,
   uploadAppIcon,
   blockApp,
+  recordForegroundApp,
+  syncAppUsage,
+  getChildAppUsage,
+  getCurrentOpenApp,
 };
 
 export default AppService;
-

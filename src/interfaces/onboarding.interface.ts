@@ -18,6 +18,8 @@ export interface IChildAttributes {
   isDeviceLocked: boolean;
   deviceLockedAt?: Date | string | null;
   deviceLockReason?: string | null;
+  isOnline?: boolean;
+  lastSeenAt?: Date | string | null;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -35,6 +37,8 @@ export type IChildCreationAttributes = Optional<
   | "isDeviceLocked"
   | "deviceLockedAt"
   | "deviceLockReason"
+  | "isOnline"
+  | "lastSeenAt"
 >;
 
 // ==================== ONBOARDING PAYLOADS ====================

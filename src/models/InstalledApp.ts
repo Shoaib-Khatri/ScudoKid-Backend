@@ -68,6 +68,20 @@ export const defineInstalledApp = (sequelizeInstance: Sequelize = sequelize): In
         allowNull: false,
         defaultValue: false,
       },
+      isCurrentlyOpen: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false,
+      },
+      lastUsedAt: {
+        type: DataTypes.DATE,
+        allowNull: true,
+      },
+      dailyUsageSeconds: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        defaultValue: 0,
+      },
       blockedAt: {
         type: DataTypes.DATE,
         allowNull: true,

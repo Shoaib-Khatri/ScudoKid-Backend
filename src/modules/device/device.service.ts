@@ -1,6 +1,9 @@
 import { DeviceRepository } from "./device.repository";
 import { OnboardingRepository } from "../onboarding/onboarding.repository";
+import { NotificationService } from "../notification/notification.service";
 import { deriveMonitoringCapability } from "../../helpers/auth";
+import { emitToUser } from "../../socket";
+import { SOCKET_EVENTS } from "../../constant/socket";
 import {
   DEVICE_PROFILE_STALE_AFTER_MS,
   DEVICE_TELEMETRY_MIN_INTERVAL_MS,
@@ -17,6 +20,10 @@ import {
   IDeviceProfileReadResponse,
   IDeviceProfileUploadPayload,
   IDeviceProfileUploadResponse,
+  IDeviceOnlineStatusUploadPayload,
+  IDeviceOnlineStatusResponse,
+  IDeviceBatteryUploadPayload,
+  IDeviceBatteryResponse,
   IPermissionSnapshot,
 } from "../../interfaces/device.interface";
 
@@ -97,10 +104,107 @@ export const uploadDeviceProfile = async (
     });
   }
 
+  if (parentId && payload.isOnline !== undefined) {
+    emitToUser(parentId, SOCKET_EVENTS.CHILD_ONLINE_STATUS_CHANGED, {
+      childId,
+      isOnline: Boolean(payload.isOnline),
+      lastSeenAt: lastCapturedAt.toISOString(),
+      networkType: payload.networkType || null,
+      wifiSsid: payload.wifiSsid || null,
+    });
+  }
+
   return {
     childId,
     lastCapturedAt,
     message: "Device profile stored successfully.",
+  };
+};
+
+export const updateDeviceOnlineStatus = async (
+  childId: string,
+  parentId: string,
+  payload: IDeviceOnlineStatusUploadPayload,
+): Promise<IDeviceOnlineStatusResponse> => {
+  const isOnline = Boolean(payload.isOnline);
+  const { lastSeenAt } = await DeviceRepository.updateOnlineStatus(childId, isOnline, {
+    networkType: payload.networkType,
+    wifiSsid: payload.wifiSsid,
+  });
+
+  if (parentId) {
+    emitToUser(parentId, SOCKET_EVENTS.CHILD_ONLINE_STATUS_CHANGED, {
+      childId,
+      isOnline,
+      lastSeenAt: lastSeenAt.toISOString(),
+      networkType: payload.networkType || null,
+      wifiSsid: payload.wifiSsid || null,
+    });
+  }
+
+  return {
+    childId,
+    isOnline,
+    lastSeenAt,
+    message: `Child device is now marked as ${isOnline ? "online" : "offline"}.`,
+  };
+};
+
+export const updateDeviceBattery = async (
+  childId: string,
+  parentId: string,
+  payload: IDeviceBatteryUploadPayload,
+): Promise<IDeviceBatteryResponse> => {
+  const batteryLevel = Math.max(0, Math.min(100, Math.floor(payload.batteryLevel)));
+  const isCharging = Boolean(payload.isCharging);
+  const powerSource = payload.powerSource || null;
+  const isLowBattery = batteryLevel <= 15 && !isCharging;
+
+  const { lastCapturedAt } = await DeviceRepository.updateBatteryStatus(
+    childId,
+    batteryLevel,
+    isCharging,
+    payload.powerSource,
+  );
+
+  if (parentId) {
+    emitToUser(parentId, SOCKET_EVENTS.CHILD_BATTERY_UPDATED, {
+      childId,
+      batteryLevel,
+      isCharging,
+      powerSource,
+      isLowBattery,
+      timestamp: lastCapturedAt.toISOString(),
+    });
+
+    if (isLowBattery) {
+      emitToUser(parentId, SOCKET_EVENTS.CHILD_LOW_BATTERY_ALERT, {
+        childId,
+        batteryLevel,
+        isCharging,
+        message: `Child phone battery is critically low (${batteryLevel}%).`,
+        timestamp: lastCapturedAt.toISOString(),
+      });
+
+      NotificationService.dispatchNotification({
+        parentId,
+        childId,
+        type: "LOW_BATTERY",
+        title: "Critical Low Battery Alert",
+        message: `Child phone battery is critically low (${batteryLevel}%).`,
+        severity: "critical",
+        data: { batteryLevel, isCharging, powerSource },
+      }).catch(() => {});
+    }
+  }
+
+  return {
+    childId,
+    batteryLevel,
+    isCharging,
+    powerSource,
+    isLowBattery,
+    message: "Battery status updated successfully.",
   };
 };
 
@@ -202,6 +306,8 @@ export const updateFcmToken = async (
 
 export const DeviceService = {
   uploadDeviceProfile,
+  updateDeviceOnlineStatus,
+  updateDeviceBattery,
   getDeviceProfile,
   getChildDeviceProfile,
   uploadDevicePermissions,

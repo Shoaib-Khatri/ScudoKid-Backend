@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "ScudoKid Backend API",
-    "version": "1.0.0",
-    "description": "**ScudoKid** is a parental supervision and child monitoring backend platform built with Node.js, Express, TypeScript, Sequelize, and PostgreSQL.\n\n### Key Features\n- **Centralized Validation**: Global Joi middleware automatically enforces route validation before controllers execute.\n- **Two-Step Onboarding**: Parent profile completion followed by child profile setup with relational persistence.\n- **Robust Authentication**: Multi-session tracking, 6-digit OTP verification with email dispatch, and secure bcrypt password hashing.\n- **Standardized Responses**: Predictable JSON envelopes with `meta` and `data` blocks.",
+    "version": "1.2.0",
+    "description": "Production OpenAPI 3.1.0 specification for ScudoKid Backend — comprehensive parental control, device pairing, remote lock, installed app management with real-time foreground app tracking & app usage analytics, web & category filtering, battery and online monitoring, and screen time management.",
     "contact": {
       "name": "ScudoKid Engineering Team",
       "email": "support@scudokid.com"
@@ -50,7 +50,23 @@
     },
     {
       "name": "Installed Apps",
-      "description": "Child device installed application inventory sync and parent monitoring"
+      "description": "Child device installed application inventory sync, real-time currently active (foreground) app tracking, per-app screen time usage analytics, and remote parental app blocking."
+    },
+    {
+      "name": "Web Filtering",
+      "description": "Parental website & category blocking, browser access violation reporting, and web activity insights"
+    },
+    {
+      "name": "Screen Time",
+      "description": "Daily screen time limits, bedtime/school routines, bonus time grants, child time requests, and unlock telemetry."
+    },
+    {
+      "name": "Notifications & Alerts",
+      "description": "Parental safety alerts, notification feed, unread badge counters, and read-state management."
+    },
+    {
+      "name": "Emergency Alerts & Voice Notes",
+      "description": "High-priority emergency alerts, voice note broadcasts that override silence/DND and play at full volume on child devices, and playback progress tracking."
     }
   ],
   "components": {
@@ -1673,6 +1689,55 @@
           "message": {
             "type": "string",
             "example": "Active policies retrieved successfully."
+          },
+          "blockedWebsites": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "example": [
+              "youtube.com",
+              "tiktok.com",
+              "roblox.com"
+            ],
+            "description": "Array of domains currently blocked for the child device"
+          },
+          "totalBlockedWebsites": {
+            "type": "integer",
+            "example": 3,
+            "description": "Total number of currently blocked website domains"
+          },
+          "blockedCategories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "example": [
+              "Adult & Explicit",
+              "Gambling & Betting",
+              "Social Media"
+            ],
+            "description": "Array of active blocked category names"
+          },
+          "totalBlockedCategories": {
+            "type": "integer",
+            "example": 3,
+            "description": "Total number of currently blocked categories"
+          },
+          "screenTime": {
+            "$ref": "#/components/schemas/ScreenTimeSummary",
+            "description": "Today's live screen time enforcement state, allowed minutes, remaining minutes, phone unlocks, and active routines."
+          },
+          "isOnline": {
+            "type": "boolean",
+            "example": true,
+            "description": "Whether the device is currently active and connected"
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "ISO timestamp when the device was last seen"
           }
         },
         "required": [
@@ -1680,6 +1745,1509 @@
           "isDeviceLocked",
           "blockedPackages",
           "totalBlocked",
+          "message"
+        ]
+      },
+      "BlockedWebsite": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "e2fa9055-1f63-4ce4-8e10-38827fa6c2b1"
+          },
+          "childId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "c8d2e3f4-5678-4321-9876-abcdef012345"
+          },
+          "domain": {
+            "type": "string",
+            "example": "youtube.com"
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "example": "https://youtube.com"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "example": "YouTube"
+          },
+          "category": {
+            "type": "string",
+            "nullable": true,
+            "example": "Video & Entertainment"
+          },
+          "isBlocked": {
+            "type": "boolean",
+            "example": true
+          },
+          "blockedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": "2026-11-04T08:45:00.000Z"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "childId",
+          "domain",
+          "isBlocked"
+        ]
+      },
+      "BlockedCategoryItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "social-media"
+          },
+          "name": {
+            "type": "string",
+            "example": "Social Media"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "example": "Social networking, feeds, and messaging platforms"
+          },
+          "isBlocked": {
+            "type": "boolean",
+            "example": true
+          },
+          "isCustom": {
+            "type": "boolean",
+            "example": false
+          },
+          "domainCount": {
+            "type": "integer",
+            "example": 10
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "isBlocked",
+          "isCustom",
+          "domainCount"
+        ]
+      },
+      "WebsiteAccessLogItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "31b19a12-88f2-49ee-b148-18e474ca8f5a"
+          },
+          "childId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "c8d2e3f4-5678-4321-9876-abcdef012345"
+          },
+          "url": {
+            "type": "string",
+            "example": "https://www.tiktok.com/@trending"
+          },
+          "domain": {
+            "type": "string",
+            "example": "tiktok.com"
+          },
+          "category": {
+            "type": "string",
+            "nullable": true,
+            "example": "Social Media"
+          },
+          "browser": {
+            "type": "string",
+            "nullable": true,
+            "example": "Google Chrome"
+          },
+          "action": {
+            "type": "string",
+            "example": "BLOCKED"
+          },
+          "attemptedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-11-04T08:50:00.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "childId",
+          "url",
+          "domain",
+          "action",
+          "attemptedAt"
+        ]
+      },
+      "WebActivityAnalytics": {
+        "type": "object",
+        "properties": {
+          "childId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "c8d2e3f4-5678-4321-9876-abcdef012345"
+          },
+          "timeframe": {
+            "type": "string",
+            "example": "Past 7 Days"
+          },
+          "totalBlockedAttempts": {
+            "type": "integer",
+            "example": 18
+          },
+          "headline": {
+            "type": "string",
+            "example": "Leo tried to visit tiktok.com 14 times (Past 7 Days)."
+          },
+          "topBlockedAttempts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "domain": {
+                  "type": "string",
+                  "example": "tiktok.com"
+                },
+                "count": {
+                  "type": "integer",
+                  "example": 14
+                },
+                "category": {
+                  "type": "string",
+                  "example": "Social Media"
+                },
+                "lastAttemptedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          "browsingTrends": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "example": "2026-11-04"
+                },
+                "dayName": {
+                  "type": "string",
+                  "example": "Wed"
+                },
+                "count": {
+                  "type": "integer",
+                  "example": 18
+                }
+              }
+            }
+          },
+          "categoryBreakdown": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "category": {
+                  "type": "string",
+                  "example": "Social Media"
+                },
+                "count": {
+                  "type": "integer",
+                  "example": 14
+                },
+                "percentage": {
+                  "type": "integer",
+                  "example": 78
+                }
+              }
+            }
+          },
+          "mostActiveBrowser": {
+            "type": "string",
+            "example": "Google Chrome"
+          },
+          "peakHour": {
+            "type": "string",
+            "example": "3:00 PM - 4:00 PM"
+          }
+        },
+        "required": [
+          "childId",
+          "timeframe",
+          "totalBlockedAttempts",
+          "topBlockedAttempts",
+          "headline",
+          "browsingTrends",
+          "categoryBreakdown"
+        ]
+      },
+      "AddBlockedWebsiteRequest": {
+        "type": "object",
+        "properties": {
+          "domain": {
+            "type": "string",
+            "example": "youtube.com",
+            "description": "Domain name to block"
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "example": "https://youtube.com"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "example": "YouTube"
+          },
+          "category": {
+            "type": "string",
+            "nullable": true,
+            "example": "Video & Entertainment"
+          },
+          "isBlocked": {
+            "type": "boolean",
+            "default": true,
+            "example": true
+          }
+        },
+        "required": [
+          "domain"
+        ]
+      },
+      "ToggleWebsiteBlockRequest": {
+        "type": "object",
+        "properties": {
+          "domain": {
+            "type": "string",
+            "example": "tiktok.com"
+          },
+          "isBlocked": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "domain",
+          "isBlocked"
+        ]
+      },
+      "UpdateBlockedWebsiteRequest": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "example": "YouTube Kids"
+          },
+          "category": {
+            "type": "string",
+            "example": "Entertainment"
+          },
+          "isBlocked": {
+            "type": "boolean",
+            "example": false
+          }
+        }
+      },
+      "AddCustomCategoryRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Anime & Manga"
+          },
+          "description": {
+            "type": "string",
+            "example": "Anime streaming and manga reader websites"
+          },
+          "isBlocked": {
+            "type": "boolean",
+            "default": true
+          },
+          "domains": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "example": [
+              "crunchyroll.com",
+              "myanimelist.net",
+              "viz.com"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "ToggleCategoryBlockRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Social Media"
+          },
+          "isBlocked": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "name",
+          "isBlocked"
+        ]
+      },
+      "RecordWebsiteAttemptRequest": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "example": "https://www.tiktok.com/@trending"
+          },
+          "domain": {
+            "type": "string",
+            "example": "tiktok.com"
+          },
+          "category": {
+            "type": "string",
+            "example": "Social Media"
+          },
+          "browser": {
+            "type": "string",
+            "example": "Google Chrome"
+          },
+          "attemptedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-11-04T08:50:00.000Z"
+          }
+        },
+        "required": [
+          "url"
+        ]
+      },
+      "ScreenTimeSummary": {
+        "type": "object",
+        "properties": {
+          "childId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "c8d2e3f4-5678-4321-9876-abcdef012345"
+          },
+          "date": {
+            "type": "string",
+            "example": "2026-11-04"
+          },
+          "dailyLimitMinutes": {
+            "type": "integer",
+            "example": 120,
+            "description": "Base daily limit applied today"
+          },
+          "allowedMinutesToday": {
+            "type": "integer",
+            "example": 150,
+            "description": "Total allowed minutes today (daily limit + bonus minutes)"
+          },
+          "bonusMinutesToday": {
+            "type": "integer",
+            "example": 30,
+            "description": "Extra minutes granted by parent for today"
+          },
+          "screenTimeSeconds": {
+            "type": "integer",
+            "example": 5400,
+            "description": "Cumulative screen-on time in seconds recorded today"
+          },
+          "usedMinutesToday": {
+            "type": "integer",
+            "example": 90,
+            "description": "Calculated used screen time in minutes today"
+          },
+          "remainingMinutesToday": {
+            "type": "integer",
+            "example": 60,
+            "description": "Remaining screen time in minutes before device lock"
+          },
+          "unlockCountToday": {
+            "type": "integer",
+            "example": 14,
+            "description": "Total phone unlocks recorded today"
+          },
+          "isLimitExceeded": {
+            "type": "boolean",
+            "example": false,
+            "description": "True when used time exceeds allowed time and continue usage is false"
+          },
+          "allowContinueUsageToday": {
+            "type": "boolean",
+            "example": false,
+            "description": "Whether parent granted unrestricted usage for the remainder of today"
+          },
+          "isLockedDueToScreenTime": {
+            "type": "boolean",
+            "example": false,
+            "description": "True if device should be locked (either limit exceeded or active routine window)"
+          },
+          "isPolicyEnabled": {
+            "type": "boolean",
+            "example": true,
+            "description": "Whether screen time policy is currently enabled"
+          },
+          "activeRoutines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScreenTimeRoutine"
+            },
+            "description": "List of currently active routine windows (e.g. Bedtime)"
+          },
+          "pendingRequestsCount": {
+            "type": "integer",
+            "example": 0,
+            "description": "Number of pending time requests waiting for parent review"
+          },
+          "message": {
+            "type": "string",
+            "example": "Screen time summary calculated successfully."
+          }
+        }
+      },
+      "ScreenTimeRoutine": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "7b8f9e21-5a3d-4c8e-a9b1-0f1c2d3e4f5a"
+          },
+          "childId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "c8d2e3f4-5678-4321-9876-abcdef012345"
+          },
+          "name": {
+            "type": "string",
+            "example": "Bedtime Routine",
+            "description": "Human-readable routine name"
+          },
+          "startTime": {
+            "type": "string",
+            "example": "21:00",
+            "description": "Start time in HH:mm 24-hour format"
+          },
+          "endTime": {
+            "type": "string",
+            "example": "07:00",
+            "description": "End time in HH:mm 24-hour format"
+          },
+          "daysOfWeek": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "MON",
+                "TUE",
+                "WED",
+                "THU",
+                "FRI",
+                "SAT",
+                "SUN"
+              ]
+            },
+            "example": [
+              "MON",
+              "TUE",
+              "WED",
+              "THU",
+              "FRI",
+              "SAT",
+              "SUN"
+            ],
+            "description": "Days on which the routine repeats"
+          },
+          "isEnabled": {
+            "type": "boolean",
+            "example": true,
+            "description": "Whether routine is active"
+          },
+          "action": {
+            "type": "string",
+            "example": "LOCK_DEVICE",
+            "description": "Action executed during window"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ScreenTimeRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "f1e2d3c4-b5a6-4987-8765-fedcba098765"
+          },
+          "childId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "c8d2e3f4-5678-4321-9876-abcdef012345"
+          },
+          "requestedMinutes": {
+            "type": "integer",
+            "example": 30,
+            "description": "Number of extra minutes requested by the child"
+          },
+          "grantedMinutes": {
+            "type": "integer",
+            "nullable": true,
+            "example": 30,
+            "description": "Number of minutes approved by the parent"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "example": "Finishing biology project",
+            "description": "Child reason"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "ACCEPTED",
+              "REJECTED"
+            ],
+            "example": "PENDING"
+          },
+          "responseNote": {
+            "type": "string",
+            "nullable": true,
+            "example": "Approved for homework",
+            "description": "Parent response note"
+          },
+          "respondedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ScreenTimePolicy": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "d3b07384-d113-4c55-a0f5-9f5b3cf542d1"
+          },
+          "childId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "c8d2e3f4-5678-4321-9876-abcdef012345"
+          },
+          "dailyLimitMinutes": {
+            "type": "integer",
+            "example": 120,
+            "description": "Daily screen time allowance in minutes on weekdays"
+          },
+          "weekendLimitMinutes": {
+            "type": "integer",
+            "nullable": true,
+            "example": 180,
+            "description": "Optional weekend screen time allowance in minutes"
+          },
+          "isEnabled": {
+            "type": "boolean",
+            "example": true,
+            "description": "Whether screen time enforcement is active"
+          },
+          "bonusMinutesToday": {
+            "type": "integer",
+            "example": 30,
+            "description": "Extra bonus minutes granted by parent for today"
+          },
+          "bonusGrantedDate": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-11-04"
+          },
+          "allowContinueUsageToday": {
+            "type": "boolean",
+            "example": false,
+            "description": "If true, device limits are bypassed for the rest of today"
+          },
+          "continueUsageDate": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-11-04"
+          },
+          "isPaused": {
+            "type": "boolean",
+            "example": false,
+            "description": "Whether limits are temporarily paused"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ScreenTimeUsage": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "e4fa9055-1f63-4ce4-8e10-38827fa6c2b1"
+          },
+          "childId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "c8d2e3f4-5678-4321-9876-abcdef012345"
+          },
+          "date": {
+            "type": "string",
+            "example": "2026-11-04",
+            "description": "Date in YYYY-MM-DD"
+          },
+          "screenTimeSeconds": {
+            "type": "integer",
+            "example": 5400,
+            "description": "Cumulative active screen-on time in seconds today"
+          },
+          "unlockCount": {
+            "type": "integer",
+            "example": 14,
+            "description": "Total phone unlock events recorded today"
+          },
+          "lastReportedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "RecordForegroundAppRequest": {
+        "type": "object",
+        "properties": {
+          "packageName": {
+            "type": "string",
+            "example": "com.google.android.youtube",
+            "description": "Android package name or iOS bundle ID of foreground application. Optional/empty if app is closed or on home screen.",
+            "nullable": true
+          },
+          "appName": {
+            "type": "string",
+            "example": "YouTube",
+            "description": "User-facing display name of the application",
+            "nullable": true
+          },
+          "category": {
+            "type": "string",
+            "example": "Entertainment",
+            "description": "App category (e.g. Social, Games, Education, Entertainment)",
+            "nullable": true
+          },
+          "openedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-11-04T16:00:00.000Z",
+            "description": "ISO timestamp when the app entered foreground",
+            "nullable": true
+          },
+          "isClosed": {
+            "type": "boolean",
+            "example": false,
+            "description": "Set to true when the current app was minimized, closed, or device returned to launcher/locked"
+          }
+        }
+      },
+      "AppUsageItem": {
+        "type": "object",
+        "properties": {
+          "packageName": {
+            "type": "string",
+            "example": "com.google.android.youtube",
+            "description": "Unique package name of the application"
+          },
+          "appName": {
+            "type": "string",
+            "example": "YouTube",
+            "description": "Display name of the application"
+          },
+          "icon": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true,
+            "example": "https://api.scudokid.com/uploads/icons/com.google.android.youtube.png",
+            "description": "Public URL of the app icon"
+          },
+          "category": {
+            "type": "string",
+            "nullable": true,
+            "example": "Entertainment",
+            "description": "Application category classification"
+          },
+          "isBlocked": {
+            "type": "boolean",
+            "example": false,
+            "description": "Whether this application is blocked by the parent"
+          },
+          "usageSeconds": {
+            "type": "integer",
+            "example": 3600,
+            "description": "Cumulative time used in seconds for this day"
+          },
+          "usageMinutes": {
+            "type": "integer",
+            "example": 60,
+            "description": "Cumulative time used rounded to whole minutes"
+          },
+          "launchCount": {
+            "type": "integer",
+            "example": 5,
+            "description": "Number of times the child launched this app today"
+          },
+          "isCurrentlyOpen": {
+            "type": "boolean",
+            "example": true,
+            "description": "Whether this app is currently active in the foreground right now"
+          },
+          "lastOpenedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": "2026-11-04T15:30:00.000Z",
+            "description": "Timestamp when app was most recently opened"
+          },
+          "percentage": {
+            "type": "number",
+            "example": 45.5,
+            "description": "Percentage of today's total screen time spent on this app"
+          }
+        },
+        "required": [
+          "packageName",
+          "appName",
+          "isBlocked",
+          "usageSeconds",
+          "usageMinutes",
+          "launchCount",
+          "isCurrentlyOpen",
+          "percentage"
+        ]
+      },
+      "CurrentAppResponse": {
+        "type": "object",
+        "properties": {
+          "childId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "c8d2e3f4-5678-4321-9876-abcdef012345",
+            "description": "UUID of the child device"
+          },
+          "currentlyOpenApp": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AppUsageItem"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The application currently running in the foreground, or null if on launcher/locked"
+          },
+          "message": {
+            "type": "string",
+            "example": "YouTube is currently active."
+          }
+        },
+        "required": [
+          "childId",
+          "message"
+        ]
+      },
+      "SingleAppUsageRecord": {
+        "type": "object",
+        "properties": {
+          "packageName": {
+            "type": "string",
+            "example": "com.google.android.youtube",
+            "description": "Android package name"
+          },
+          "appName": {
+            "type": "string",
+            "example": "YouTube",
+            "description": "Display name of the application"
+          },
+          "usageSeconds": {
+            "type": "integer",
+            "example": 1800,
+            "description": "Cumulative seconds app was active in foreground today"
+          },
+          "launchCount": {
+            "type": "integer",
+            "example": 4,
+            "description": "Number of times opened today"
+          },
+          "date": {
+            "type": "string",
+            "example": "2026-11-04",
+            "description": "Date in YYYY-MM-DD format (defaults to today)"
+          }
+        },
+        "required": [
+          "packageName",
+          "usageSeconds"
+        ]
+      },
+      "SyncAppUsageRequest": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "example": "2026-11-04",
+            "description": "Date of telemetry in YYYY-MM-DD format (defaults to current date)"
+          },
+          "apps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SingleAppUsageRecord"
+            },
+            "description": "Array of app usage telemetry records"
+          }
+        },
+        "required": [
+          "apps"
+        ]
+      },
+      "ChildAppUsageResponse": {
+        "type": "object",
+        "properties": {
+          "childId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "c8d2e3f4-5678-4321-9876-abcdef012345"
+          },
+          "date": {
+            "type": "string",
+            "example": "2026-11-04",
+            "description": "Date for which app usage is reported"
+          },
+          "totalUsageSeconds": {
+            "type": "integer",
+            "example": 7200,
+            "description": "Total app usage seconds across all applications today"
+          },
+          "totalUsageMinutes": {
+            "type": "integer",
+            "example": 120,
+            "description": "Total app usage in minutes"
+          },
+          "currentlyOpenApp": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AppUsageItem"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "App currently open in the foreground"
+          },
+          "apps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppUsageItem"
+            },
+            "description": "Ranked list of applications used today, sorted by usageSeconds descending"
+          },
+          "message": {
+            "type": "string",
+            "example": "App usage retrieved successfully."
+          }
+        },
+        "required": [
+          "childId",
+          "date",
+          "totalUsageSeconds",
+          "totalUsageMinutes",
+          "apps",
+          "message"
+        ]
+      },
+      "NotificationItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+          },
+          "parentId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+          },
+          "childId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "example": "c8d2e3f4-5678-4321-9876-abcdef012345"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "LOW_BATTERY",
+              "WEBSITE_BLOCKED",
+              "CATEGORY_BLOCKED",
+              "APP_BLOCKED",
+              "NEW_APP_INSTALLED",
+              "SCREEN_TIME_LIMIT",
+              "SCREEN_TIME_REQUEST",
+              "DEVICE_LOCKED",
+              "DEVICE_OFFLINE",
+              "PAIRING",
+              "SYSTEM"
+            ],
+            "example": "LOW_BATTERY"
+          },
+          "title": {
+            "type": "string",
+            "example": "Critical Low Battery Alert"
+          },
+          "message": {
+            "type": "string",
+            "example": "Child phone battery is critically low (12%)."
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "info",
+              "warning",
+              "critical"
+            ],
+            "example": "critical"
+          },
+          "data": {
+            "type": "object",
+            "nullable": true,
+            "example": {
+              "batteryLevel": 12,
+              "isCharging": false,
+              "powerSource": "battery"
+            }
+          },
+          "isRead": {
+            "type": "boolean",
+            "example": false
+          },
+          "readAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": null
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-11-04T17:00:00.000Z"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-11-04T17:00:00.000Z"
+          },
+          "child": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "example": "c8d2e3f4-5678-4321-9876-abcdef012345"
+              },
+              "name": {
+                "type": "string",
+                "example": "Alex"
+              },
+              "image": {
+                "type": "string",
+                "format": "uri",
+                "nullable": true,
+                "example": "https://api.scudokid.com/uploads/alex.png"
+              }
+            }
+          }
+        },
+        "required": [
+          "id",
+          "parentId",
+          "type",
+          "title",
+          "message",
+          "severity",
+          "isRead",
+          "createdAt"
+        ]
+      },
+      "GetNotificationsResponse": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "example": 45
+          },
+          "unreadCount": {
+            "type": "integer",
+            "example": 3
+          },
+          "page": {
+            "type": "integer",
+            "example": 1
+          },
+          "limit": {
+            "type": "integer",
+            "example": 20
+          },
+          "totalPages": {
+            "type": "integer",
+            "example": 3
+          },
+          "notifications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationItem"
+            }
+          },
+          "message": {
+            "type": "string",
+            "example": "Notifications retrieved successfully."
+          }
+        },
+        "required": [
+          "total",
+          "unreadCount",
+          "page",
+          "limit",
+          "totalPages",
+          "notifications",
+          "message"
+        ]
+      },
+      "UnreadCountResponse": {
+        "type": "object",
+        "properties": {
+          "unreadCount": {
+            "type": "integer",
+            "example": 5
+          },
+          "criticalCount": {
+            "type": "integer",
+            "example": 2
+          },
+          "warningCount": {
+            "type": "integer",
+            "example": 3
+          },
+          "message": {
+            "type": "string",
+            "example": "Unread notification counts retrieved successfully."
+          }
+        },
+        "required": [
+          "unreadCount",
+          "criticalCount",
+          "warningCount",
+          "message"
+        ]
+      },
+      "MarkNotificationReadResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+          },
+          "isRead": {
+            "type": "boolean",
+            "example": true
+          },
+          "readAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-11-04T17:10:00.000Z"
+          },
+          "unreadCount": {
+            "type": "integer",
+            "example": 4
+          },
+          "message": {
+            "type": "string",
+            "example": "Notification marked as read."
+          }
+        },
+        "required": [
+          "id",
+          "isRead",
+          "readAt",
+          "unreadCount",
+          "message"
+        ]
+      },
+      "MarkAllReadResponse": {
+        "type": "object",
+        "properties": {
+          "affectedCount": {
+            "type": "integer",
+            "example": 5
+          },
+          "unreadCount": {
+            "type": "integer",
+            "example": 0
+          },
+          "message": {
+            "type": "string",
+            "example": "Marked 5 notifications as read."
+          }
+        },
+        "required": [
+          "affectedCount",
+          "unreadCount",
+          "message"
+        ]
+      },
+      "SendEmergencyVoiceNoteRequest": {
+        "type": "object",
+        "required": [
+          "childId"
+        ],
+        "properties": {
+          "childId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "c8d2e3f4-5678-4321-9876-abcdef012345",
+            "description": "Target child UUID"
+          },
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "description": "Binary audio file (m4a, mp3, aac, wav, ogg) to broadcast"
+          },
+          "audioUrl": {
+            "type": "string",
+            "format": "uri",
+            "example": "https://api.scudokid.com/uploads/emergency_vn_123.m4a",
+            "description": "Public URL of audio file if already uploaded"
+          },
+          "durationSeconds": {
+            "type": "integer",
+            "example": 8,
+            "description": "Audio duration in seconds"
+          },
+          "title": {
+            "type": "string",
+            "example": "Emergency Voice Message from Mom",
+            "description": "Title displayed on child's wake screen"
+          },
+          "message": {
+            "type": "string",
+            "example": "Come home right now, it is an emergency!",
+            "description": "Optional text transcript / caption"
+          },
+          "overrideSilent": {
+            "type": "boolean",
+            "default": true,
+            "example": true,
+            "description": "Whether to override Do Not Disturb and silent mode to play at maximum volume"
+          },
+          "volume": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 100,
+            "default": 100,
+            "example": 100,
+            "description": "Device volume percentage (forces STREAM_ALARM / STREAM_RING)"
+          }
+        }
+      },
+      "EmergencyVoiceNoteItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "e1f2a3b4-c5d6-7890-ef12-34567890abcd"
+          },
+          "parentId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+          },
+          "childId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "c8d2e3f4-5678-4321-9876-abcdef012345"
+          },
+          "audioUrl": {
+            "type": "string",
+            "format": "uri",
+            "example": "https://api.scudokid.com/uploads/emergency_vn_123.m4a"
+          },
+          "durationSeconds": {
+            "type": "integer",
+            "nullable": true,
+            "example": 8
+          },
+          "title": {
+            "type": "string",
+            "example": "Emergency Voice Message from Mom"
+          },
+          "message": {
+            "type": "string",
+            "nullable": true,
+            "example": "Come home right now!"
+          },
+          "overrideSilent": {
+            "type": "boolean",
+            "example": true
+          },
+          "volume": {
+            "type": "integer",
+            "example": 100
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SENT",
+              "DELIVERED",
+              "PLAYING",
+              "PLAYED",
+              "FAILED"
+            ],
+            "example": "SENT"
+          },
+          "deliveredAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": null
+          },
+          "playedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": null
+          },
+          "acknowledgedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": null
+          },
+          "failureReason": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-11-04T17:25:00.000Z"
+          },
+          "child": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "example": "c8d2e3f4-5678-4321-9876-abcdef012345"
+              },
+              "name": {
+                "type": "string",
+                "example": "Alex"
+              },
+              "image": {
+                "type": "string",
+                "format": "uri",
+                "nullable": true,
+                "example": null
+              }
+            }
+          }
+        },
+        "required": [
+          "id",
+          "parentId",
+          "childId",
+          "audioUrl",
+          "title",
+          "overrideSilent",
+          "volume",
+          "status",
+          "createdAt"
+        ]
+      },
+      "SendVoiceNoteResponse": {
+        "type": "object",
+        "properties": {
+          "voiceNote": {
+            "$ref": "#/components/schemas/EmergencyVoiceNoteItem"
+          },
+          "message": {
+            "type": "string",
+            "example": "Emergency voice note sent to Alex. Audio will auto-play at full volume on device."
+          }
+        },
+        "required": [
+          "voiceNote",
+          "message"
+        ]
+      },
+      "EmergencyVoiceNotesListResponse": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "example": 4
+          },
+          "page": {
+            "type": "integer",
+            "example": 1
+          },
+          "limit": {
+            "type": "integer",
+            "example": 20
+          },
+          "totalPages": {
+            "type": "integer",
+            "example": 1
+          },
+          "voiceNotes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmergencyVoiceNoteItem"
+            }
+          },
+          "message": {
+            "type": "string",
+            "example": "Emergency voice notes retrieved successfully."
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "limit",
+          "totalPages",
+          "voiceNotes",
+          "message"
+        ]
+      },
+      "UpdateVoiceNoteStatusRequest": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "DELIVERED",
+              "PLAYING",
+              "PLAYED",
+              "FAILED"
+            ],
+            "example": "PLAYED"
+          },
+          "failureReason": {
+            "type": "string",
+            "example": "Media player error",
+            "nullable": true
+          }
+        }
+      },
+      "UpdateVoiceNoteStatusResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "e1f2a3b4-c5d6-7890-ef12-34567890abcd"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DELIVERED",
+              "PLAYING",
+              "PLAYED",
+              "FAILED"
+            ],
+            "example": "PLAYED"
+          },
+          "playedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": "2026-11-04T17:26:00.000Z"
+          },
+          "deliveredAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": "2026-11-04T17:25:30.000Z"
+          },
+          "failureReason": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "message": {
+            "type": "string",
+            "example": "Emergency voice note status updated to PLAYED."
+          }
+        },
+        "required": [
+          "id",
+          "status",
           "message"
         ]
       }
@@ -1795,9 +3363,7 @@
             "description": "Invalid or missing CSRF token",
             "content": {
               "application/json": {
-                "schema": {
-                  "": "#/components/schemas/ErrorResponse"
-                },
+                "schema": {},
                 "example": {
                   "meta": {
                     "status": 403,
@@ -1905,9 +3471,7 @@
             "description": "Invalid or missing CSRF token",
             "content": {
               "application/json": {
-                "schema": {
-                  "": "#/components/schemas/ErrorResponse"
-                },
+                "schema": {},
                 "example": {
                   "meta": {
                     "status": 403,
@@ -2004,9 +3568,7 @@
             "description": "Invalid or missing CSRF token",
             "content": {
               "application/json": {
-                "schema": {
-                  "": "#/components/schemas/ErrorResponse"
-                },
+                "schema": {},
                 "example": {
                   "meta": {
                     "status": 403,
@@ -2114,9 +3676,7 @@
             "description": "Invalid or missing CSRF token",
             "content": {
               "application/json": {
-                "schema": {
-                  "": "#/components/schemas/ErrorResponse"
-                },
+                "schema": {},
                 "example": {
                   "meta": {
                     "status": 403,
@@ -2193,9 +3753,7 @@
             "description": "Invalid or missing CSRF token",
             "content": {
               "application/json": {
-                "schema": {
-                  "": "#/components/schemas/ErrorResponse"
-                },
+                "schema": {},
                 "example": {
                   "meta": {
                     "status": 403,
@@ -2826,9 +4384,7 @@
             "description": "Invalid or missing CSRF token",
             "content": {
               "application/json": {
-                "schema": {
-                  "": "#/components/schemas/ErrorResponse"
-                },
+                "schema": {},
                 "example": {
                   "meta": {
                     "status": 403,
@@ -2927,9 +4483,7 @@
             "description": "Invalid or missing CSRF token",
             "content": {
               "application/json": {
-                "schema": {
-                  "": "#/components/schemas/ErrorResponse"
-                },
+                "schema": {},
                 "example": {
                   "meta": {
                     "status": 403,
@@ -4228,8 +5782,7 @@
                       "$ref": "#/components/schemas/Meta"
                     },
                     "data": {
-                      "$ref": "#/components/schemas/ChildPoliciesResponse",
-                      "": "#/components/schemas/ChildPoliciesResponse"
+                      "$ref": "#/components/schemas/ChildPoliciesResponse"
                     }
                   }
                 }
@@ -4296,8 +5849,7 @@
                       "$ref": "#/components/schemas/Meta"
                     },
                     "data": {
-                      "$ref": "#/components/schemas/ChildPoliciesResponse",
-                      "": "#/components/schemas/ChildPoliciesResponse"
+                      "$ref": "#/components/schemas/ChildPoliciesResponse"
                     }
                   }
                 }
@@ -4340,6 +5892,3484 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/websites/attempt": {
+      "post": {
+        "tags": [
+          "Web Filtering"
+        ],
+        "summary": "Report Intercepted Blocked Website Attempt (Child Device)",
+        "description": "Child device reports that the user attempted to navigate to a blocked website. Logs the incident and notifies the parent in real time via Socket.IO.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordWebsiteAttemptRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Attempt recorded and parent alerted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "attempt": {
+                          "$ref": "#/components/schemas/WebsiteAccessLogItem"
+                        },
+                        "message": {
+                          "type": "string",
+                          "example": "Attempt recorded and parent notified."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/v1/websites": {
+      "get": {
+        "tags": [
+          "Web Filtering"
+        ],
+        "summary": "Get Active Blocked Domains for Local Phone Filter (Child Device)",
+        "description": "Child device retrieves the complete list of active blocked domains (both individual rules and active preset categories) for its local offline filter.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Active blocked domains retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "childId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "blockedDomains": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "example": [
+                            "youtube.com",
+                            "tiktok.com",
+                            "roblox.com"
+                          ]
+                        },
+                        "total": {
+                          "type": "integer",
+                          "example": 3
+                        },
+                        "message": {
+                          "type": "string",
+                          "example": "Active blocked domains retrieved successfully."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/v1/websites/{childId}/analytics": {
+      "get": {
+        "tags": [
+          "Web Filtering"
+        ],
+        "summary": "Get Web Activity & Insights Dashboard (Parent View)",
+        "description": "Parent retrieves aggregated web activity analytics: top blocked domains, 7-day trend chart data, category distribution, peak hours, and browser telemetry.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "childId",
+            "in": "path",
+            "required": true,
+            "description": "UUID of the child",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "c8d2e3f4-5678-4321-9876-abcdef012345"
+            }
+          },
+          {
+            "name": "timeframe",
+            "in": "query",
+            "required": false,
+            "description": "Aggregation timeframe (today, week, month, all)",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "today",
+                "week",
+                "month",
+                "all"
+              ],
+              "default": "week"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Web analytics retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "childId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "analytics": {
+                          "$ref": "#/components/schemas/WebActivityAnalytics"
+                        },
+                        "message": {
+                          "type": "string",
+                          "example": "Web activity analytics generated successfully."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Child not found"
+          }
+        }
+      }
+    },
+    "/api/v1/websites/{childId}/digest": {
+      "post": {
+        "tags": [
+          "Web Filtering"
+        ],
+        "summary": "Trigger Weekly Safety Digest Email (Parent Action)",
+        "description": "Compiles the past 7 days of web safety violations and dispatches an HTML digest to the parent's registered email address.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "childId",
+            "in": "path",
+            "required": true,
+            "description": "UUID of the child",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "c8d2e3f4-5678-4321-9876-abcdef012345"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Weekly safety digest dispatched",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "childId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "childName": {
+                          "type": "string",
+                          "example": "Leo"
+                        },
+                        "emailSentTo": {
+                          "type": "string",
+                          "example": "parent@example.com"
+                        },
+                        "period": {
+                          "type": "string",
+                          "example": "Past 7 Days"
+                        },
+                        "totalBlockedAttempts": {
+                          "type": "integer",
+                          "example": 18
+                        },
+                        "topAttemptedDomain": {
+                          "type": "string",
+                          "example": "tiktok.com"
+                        },
+                        "message": {
+                          "type": "string",
+                          "example": "Weekly safety digest sent successfully."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/v1/websites/{childId}/attempts": {
+      "get": {
+        "tags": [
+          "Web Filtering"
+        ],
+        "summary": "List Blocked Website Access Logs (Parent View)",
+        "description": "Parent reads paginated audit logs of blocked website access attempts.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "childId",
+            "in": "path",
+            "required": true,
+            "description": "UUID of the child",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "c8d2e3f4-5678-4321-9876-abcdef012345"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Access attempts retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "childId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "total": {
+                          "type": "integer",
+                          "example": 12
+                        },
+                        "page": {
+                          "type": "integer",
+                          "example": 1
+                        },
+                        "limit": {
+                          "type": "integer",
+                          "example": 20
+                        },
+                        "attempts": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/WebsiteAccessLogItem"
+                          }
+                        },
+                        "message": {
+                          "type": "string",
+                          "example": "Website access attempts retrieved successfully."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/websites/{childId}/categories": {
+      "get": {
+        "tags": [
+          "Web Filtering"
+        ],
+        "summary": "List All Categories with Block Status (Parent View)",
+        "description": "Returns all categories (system presets and custom) with their active block status and domain counts.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "childId",
+            "in": "path",
+            "required": true,
+            "description": "UUID of the child",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "c8d2e3f4-5678-4321-9876-abcdef012345"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Categories retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "childId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "total": {
+                          "type": "integer",
+                          "example": 6
+                        },
+                        "blockedCount": {
+                          "type": "integer",
+                          "example": 2
+                        },
+                        "categories": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/BlockedCategoryItem"
+                          }
+                        },
+                        "message": {
+                          "type": "string",
+                          "example": "Categories retrieved successfully."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Web Filtering"
+        ],
+        "summary": "Add Custom Category (Parent Action)",
+        "description": "Parent creates a new custom category with optional initial domain names.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "childId",
+            "in": "path",
+            "required": true,
+            "description": "UUID of the child",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "c8d2e3f4-5678-4321-9876-abcdef012345"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddCustomCategoryRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Custom category created successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "childId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "category": {
+                          "$ref": "#/components/schemas/BlockedCategoryItem"
+                        },
+                        "message": {
+                          "type": "string",
+                          "example": "Custom category created successfully."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/websites/{childId}/categories/block": {
+      "patch": {
+        "tags": [
+          "Web Filtering"
+        ],
+        "summary": "Toggle Category Block Status (Parent Action)",
+        "description": "Blocks or unblocks an entire category and dispatches instant sync to the child device.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "childId",
+            "in": "path",
+            "required": true,
+            "description": "UUID of the child",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "c8d2e3f4-5678-4321-9876-abcdef012345"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToggleCategoryBlockRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Category block status toggled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "childId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "categoryName": {
+                          "type": "string",
+                          "example": "Social Media"
+                        },
+                        "isBlocked": {
+                          "type": "boolean",
+                          "example": true
+                        },
+                        "message": {
+                          "type": "string",
+                          "example": "Category was blocked successfully."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/websites/{childId}/categories/{categoryId}": {
+      "delete": {
+        "tags": [
+          "Web Filtering"
+        ],
+        "summary": "Delete Custom Category (Parent Action)",
+        "description": "Deletes a custom category rule. Preset categories cannot be deleted.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "childId",
+            "in": "path",
+            "required": true,
+            "description": "UUID of the child",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "c8d2e3f4-5678-4321-9876-abcdef012345"
+            }
+          },
+          {
+            "name": "categoryId",
+            "in": "path",
+            "required": true,
+            "description": "UUID of the custom category",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "b2fa9055-1f63-4ce4-8e10-38827fa6c2b9"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Category deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "childId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "categoryId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "message": {
+                          "type": "string",
+                          "example": "Category was removed successfully."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/websites/{childId}/block": {
+      "patch": {
+        "tags": [
+          "Web Filtering"
+        ],
+        "summary": "Quick Toggle Website Domain Block (Parent Action)",
+        "description": "Quickly blocks or unblocks a specific domain by name.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "childId",
+            "in": "path",
+            "required": true,
+            "description": "UUID of the child",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "c8d2e3f4-5678-4321-9876-abcdef012345"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToggleWebsiteBlockRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Website domain block toggled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "childId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "website": {
+                          "$ref": "#/components/schemas/BlockedWebsite"
+                        },
+                        "message": {
+                          "type": "string",
+                          "example": "Website was blocked successfully."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/websites/{childId}": {
+      "get": {
+        "tags": [
+          "Web Filtering"
+        ],
+        "summary": "List Configured Websites for Child (Parent View)",
+        "description": "Returns all website blocking rules configured for a child.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "childId",
+            "in": "path",
+            "required": true,
+            "description": "UUID of the child",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "c8d2e3f4-5678-4321-9876-abcdef012345"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Websites retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "childId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "total": {
+                          "type": "integer",
+                          "example": 2
+                        },
+                        "websites": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/BlockedWebsite"
+                          }
+                        },
+                        "message": {
+                          "type": "string",
+                          "example": "Configured websites retrieved successfully."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Web Filtering"
+        ],
+        "summary": "Add or Block Website for Child (Parent Action)",
+        "description": "Adds a domain or URL rule with optional category and custom title.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "childId",
+            "in": "path",
+            "required": true,
+            "description": "UUID of the child",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "c8d2e3f4-5678-4321-9876-abcdef012345"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddBlockedWebsiteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Website blocked successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "childId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "website": {
+                          "$ref": "#/components/schemas/BlockedWebsite"
+                        },
+                        "message": {
+                          "type": "string",
+                          "example": "Website was blocked successfully."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/websites/{childId}/{websiteId}": {
+      "patch": {
+        "tags": [
+          "Web Filtering"
+        ],
+        "summary": "Update Blocked Website Rule (Parent Action)",
+        "description": "Updates custom title, category, or block status for an existing rule.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "childId",
+            "in": "path",
+            "required": true,
+            "description": "UUID of the child",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "c8d2e3f4-5678-4321-9876-abcdef012345"
+            }
+          },
+          {
+            "name": "websiteId",
+            "in": "path",
+            "required": true,
+            "description": "UUID of the blocked website rule",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "e2fa9055-1f63-4ce4-8e10-38827fa6c2b1"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateBlockedWebsiteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Website rule updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "childId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "website": {
+                          "$ref": "#/components/schemas/BlockedWebsite"
+                        },
+                        "message": {
+                          "type": "string",
+                          "example": "Blocked website entry updated successfully."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Web Filtering"
+        ],
+        "summary": "Delete Blocked Website Rule (Parent Action)",
+        "description": "Removes a website rule and unblocks the domain on the child device.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "childId",
+            "in": "path",
+            "required": true,
+            "description": "UUID of the child",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "c8d2e3f4-5678-4321-9876-abcdef012345"
+            }
+          },
+          {
+            "name": "websiteId",
+            "in": "path",
+            "required": true,
+            "description": "UUID of the blocked website rule",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "e2fa9055-1f63-4ce4-8e10-38827fa6c2b1"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Website rule removed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "childId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "websiteId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "message": {
+                          "type": "string",
+                          "example": "Website rule was removed successfully."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/screen-time/{childId}/summary": {
+      "get": {
+        "tags": [
+          "Screen Time"
+        ],
+        "summary": "Get Screen Time Summary & Today's Analytics",
+        "description": "Parent fetches comprehensive screen time status for today, including daily limit, bonus minutes, used minutes, remaining time, unlock count, and active routines.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "childId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Summary retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ScreenTimeSummary"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/screen-time/{childId}/limit": {
+      "post": {
+        "tags": [
+          "Screen Time"
+        ],
+        "summary": "Set Daily Screen Time Limits",
+        "description": "Parent configures daily limit and optional weekend limit in minutes.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "childId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "dailyLimitMinutes"
+                ],
+                "properties": {
+                  "dailyLimitMinutes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1440,
+                    "example": 120
+                  },
+                  "weekendLimitMinutes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1440,
+                    "nullable": true,
+                    "example": 180
+                  },
+                  "isEnabled": {
+                    "type": "boolean",
+                    "default": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Limit updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "summary": {
+                          "$ref": "#/components/schemas/ScreenTimeSummary"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/screen-time/{childId}/bonus": {
+      "post": {
+        "tags": [
+          "Screen Time"
+        ],
+        "summary": "Grant Bonus Screen Time or Allow Continued Usage",
+        "description": "Parent grants bonus minutes (+15, +30, etc.) for today or allows unlimited continued usage for the rest of the day.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "childId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "minutes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 720,
+                    "example": 30
+                  },
+                  "allowContinueUsage": {
+                    "type": "boolean",
+                    "example": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Bonus time granted or continue usage allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "summary": {
+                          "$ref": "#/components/schemas/ScreenTimeSummary"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/screen-time/{childId}/routines": {
+      "get": {
+        "tags": [
+          "Screen Time"
+        ],
+        "summary": "Get Screen Time Routines",
+        "description": "Parent fetches recurring routines (e.g. Bedtime, School Time) configured for the child.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "childId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Routines list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "routines": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ScreenTimeRoutine"
+                          }
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Screen Time"
+        ],
+        "summary": "Create Screen Time Routine",
+        "description": "Parent creates a new recurring routine that automatically locks child device during specified hours.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "childId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "startTime",
+                  "endTime",
+                  "daysOfWeek"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "example": "Bedtime Routine"
+                  },
+                  "startTime": {
+                    "type": "string",
+                    "example": "21:00"
+                  },
+                  "endTime": {
+                    "type": "string",
+                    "example": "07:00"
+                  },
+                  "daysOfWeek": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "MON",
+                        "TUE",
+                        "WED",
+                        "THU",
+                        "FRI",
+                        "SAT",
+                        "SUN"
+                      ]
+                    },
+                    "example": [
+                      "MON",
+                      "TUE",
+                      "WED",
+                      "THU",
+                      "FRI"
+                    ]
+                  },
+                  "isEnabled": {
+                    "type": "boolean",
+                    "default": true
+                  },
+                  "action": {
+                    "type": "string",
+                    "default": "LOCK_DEVICE"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Routine created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ScreenTimeRoutine"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/screen-time/{childId}/routines/{routineId}": {
+      "patch": {
+        "tags": [
+          "Screen Time"
+        ],
+        "summary": "Update Screen Time Routine",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "childId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "routineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "startTime": {
+                    "type": "string"
+                  },
+                  "endTime": {
+                    "type": "string"
+                  },
+                  "daysOfWeek": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "isEnabled": {
+                    "type": "boolean"
+                  },
+                  "action": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Routine updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ScreenTimeRoutine"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Screen Time"
+        ],
+        "summary": "Delete Screen Time Routine",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "childId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "routineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Routine deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/screen-time/{childId}/requests": {
+      "get": {
+        "tags": [
+          "Screen Time"
+        ],
+        "summary": "Get Screen Time Requests",
+        "description": "Parent views screen time requests made by the child.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "childId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "ACCEPTED",
+                "REJECTED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Requests list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "requests": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ScreenTimeRequest"
+                          }
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/screen-time/{childId}/requests/{requestId}": {
+      "patch": {
+        "tags": [
+          "Screen Time"
+        ],
+        "summary": "Resolve Screen Time Request (Accept or Reject)",
+        "description": "Parent approves or rejects child's screen time request. Approving automatically grants bonus minutes.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "childId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACCEPTED",
+                      "REJECTED"
+                    ]
+                  },
+                  "grantedMinutes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 360,
+                    "example": 30
+                  },
+                  "responseNote": {
+                    "type": "string",
+                    "example": "Approved for homework"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Request resolved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "request": {
+                          "$ref": "#/components/schemas/ScreenTimeRequest"
+                        },
+                        "summary": {
+                          "$ref": "#/components/schemas/ScreenTimeSummary"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/screen-time/request": {
+      "post": {
+        "tags": [
+          "Screen Time"
+        ],
+        "summary": "Child Submits Extra Screen Time Request",
+        "description": "Child device requests additional screen time with an optional reason.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "requestedMinutes"
+                ],
+                "properties": {
+                  "requestedMinutes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 360,
+                    "example": 30
+                  },
+                  "reason": {
+                    "type": "string",
+                    "example": "Need more time to finish project"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Request submitted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ScreenTimeRequest"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/screen-time/telemetry": {
+      "post": {
+        "tags": [
+          "Screen Time"
+        ],
+        "summary": "Child Device Syncs Screen Time & Unlock Count Telemetry",
+        "description": "Child device background service reports cumulative daily screen time in seconds and phone unlock counts.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "screenTimeSeconds"
+                ],
+                "properties": {
+                  "screenTimeSeconds": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "example": 5400
+                  },
+                  "unlockCount": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "example": 12
+                  },
+                  "date": {
+                    "type": "string",
+                    "example": "2026-11-04"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Telemetry saved and summary returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "summary": {
+                          "$ref": "#/components/schemas/ScreenTimeSummary"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/screen-time/status": {
+      "get": {
+        "tags": [
+          "Screen Time"
+        ],
+        "summary": "Child Device Fetches Current Screen Time Status",
+        "description": "Child device queries active screen time limits, allowed time, remaining minutes, and whether the device is currently restricted.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ScreenTimeSummary"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/device/online-status": {
+      "put": {
+        "tags": [
+          "Device"
+        ],
+        "summary": "Update Child Device Online/Connectivity Status",
+        "description": "Child device background service or network state listener reports its live internet connection state (online/offline, WiFi SSID, and cellular network type). Automatically alerts the parent's dashboard in real time via Socket.IO.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "isOnline"
+                ],
+                "properties": {
+                  "isOnline": {
+                    "type": "boolean",
+                    "example": true,
+                    "description": "True if device is currently connected to the internet (via Wi-Fi or cellular data)"
+                  },
+                  "networkType": {
+                    "type": "string",
+                    "example": "WIFI",
+                    "description": "Optional network connection type ('WIFI', 'CELLULAR', 'ETHERNET', 'NONE')"
+                  },
+                  "wifiSsid": {
+                    "type": "string",
+                    "example": "Home_5G",
+                    "description": "Optional connected Wi-Fi SSID"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Online status updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "childId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "isOnline": {
+                          "type": "boolean",
+                          "example": true
+                        },
+                        "lastSeenAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "message": {
+                          "type": "string",
+                          "example": "Child device is now marked as online."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Device"
+        ],
+        "summary": "Update Child Device Online/Connectivity Status (PATCH)",
+        "description": "Child device background service or network state listener reports its live internet connection state (online/offline, WiFi SSID, and cellular network type). Automatically alerts the parent's dashboard in real time via Socket.IO.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "isOnline"
+                ],
+                "properties": {
+                  "isOnline": {
+                    "type": "boolean",
+                    "example": true,
+                    "description": "True if device is currently connected to the internet (via Wi-Fi or cellular data)"
+                  },
+                  "networkType": {
+                    "type": "string",
+                    "example": "WIFI",
+                    "description": "Optional network connection type ('WIFI', 'CELLULAR', 'ETHERNET', 'NONE')"
+                  },
+                  "wifiSsid": {
+                    "type": "string",
+                    "example": "Home_5G",
+                    "description": "Optional connected Wi-Fi SSID"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Online status updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "childId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "isOnline": {
+                          "type": "boolean",
+                          "example": true
+                        },
+                        "lastSeenAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "message": {
+                          "type": "string",
+                          "example": "Child device is now marked as online."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/device/battery": {
+      "put": {
+        "tags": [
+          "Device"
+        ],
+        "summary": "Update Child Device Battery Status",
+        "description": "Child device reports real-time battery level (0-100), charging state, and power source. Broadcasts real-time battery updates to the parent via Socket.IO and triggers low battery alerts when battery is <= 15%.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "batteryLevel"
+                ],
+                "properties": {
+                  "batteryLevel": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100,
+                    "example": 42,
+                    "description": "Battery percentage (0 to 100)"
+                  },
+                  "isCharging": {
+                    "type": "boolean",
+                    "example": false,
+                    "description": "Whether device is currently plugged in and charging"
+                  },
+                  "powerSource": {
+                    "type": "string",
+                    "example": "battery",
+                    "description": "Power source: 'battery', 'ac', 'usb', 'wireless'"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Battery status updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "childId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "batteryLevel": {
+                          "type": "integer",
+                          "example": 42
+                        },
+                        "isCharging": {
+                          "type": "boolean",
+                          "example": false
+                        },
+                        "powerSource": {
+                          "type": "string",
+                          "nullable": true,
+                          "example": "battery"
+                        },
+                        "isLowBattery": {
+                          "type": "boolean",
+                          "example": false
+                        },
+                        "message": {
+                          "type": "string",
+                          "example": "Battery status updated successfully."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Device"
+        ],
+        "summary": "Update Child Device Battery Status (PATCH)",
+        "description": "Child device reports real-time battery level (0-100), charging state, and power source. Broadcasts real-time battery updates to the parent via Socket.IO and triggers low battery alerts when battery is <= 15%.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "batteryLevel"
+                ],
+                "properties": {
+                  "batteryLevel": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100,
+                    "example": 42,
+                    "description": "Battery percentage (0 to 100)"
+                  },
+                  "isCharging": {
+                    "type": "boolean",
+                    "example": false,
+                    "description": "Whether device is currently plugged in and charging"
+                  },
+                  "powerSource": {
+                    "type": "string",
+                    "example": "battery",
+                    "description": "Power source: 'battery', 'ac', 'usb', 'wireless'"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Battery status updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "childId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "batteryLevel": {
+                          "type": "integer",
+                          "example": 42
+                        },
+                        "isCharging": {
+                          "type": "boolean",
+                          "example": false
+                        },
+                        "powerSource": {
+                          "type": "string",
+                          "nullable": true,
+                          "example": "battery"
+                        },
+                        "isLowBattery": {
+                          "type": "boolean",
+                          "example": false
+                        },
+                        "message": {
+                          "type": "string",
+                          "example": "Battery status updated successfully."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/apps/foreground": {
+      "post": {
+        "tags": [
+          "Installed Apps"
+        ],
+        "summary": "Report Current Foreground App (Child Device)",
+        "description": "Child device reports when an application is opened in the foreground, switched, or closed. The backend updates the child's active app state, records launch telemetry, and broadcasts a real-time 'parent:child_current_app_changed' socket event to the parent portal.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordForegroundAppRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Foreground app state updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CurrentAppResponse"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - Requires child JWT token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/apps/usage": {
+      "post": {
+        "tags": [
+          "Installed Apps"
+        ],
+        "summary": "Sync Daily App Usage Telemetry (Child Device)",
+        "description": "Child device uploads cumulative daily app usage statistics (seconds spent in foreground, launch counts). Updates the app daily usage database and notifies the parent room via 'parent:child_app_usage_updated'.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncAppUsageRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "App usage statistics synced and aggregated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ChildAppUsageResponse"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - Requires child JWT token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/apps/{childId}/usage": {
+      "get": {
+        "tags": [
+          "Installed Apps"
+        ],
+        "summary": "Get Child Daily App Usage Breakdown (Parent View)",
+        "description": "Parent retrieves detailed breakdown of apps used by a child on a given date (or today if omitted). Includes total screen time per app, launch count, percentage of total screen time, and whether the app is currently running in the foreground.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "childId",
+            "in": "path",
+            "required": true,
+            "description": "UUID of the child",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "c8d2e3f4-5678-4321-9876-abcdef012345"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "description": "Date in YYYY-MM-DD format (defaults to current date)",
+            "schema": {
+              "type": "string",
+              "example": "2026-11-04"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daily app usage stats retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ChildAppUsageResponse"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - Requires parent JWT token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Child not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/apps/{childId}/current": {
+      "get": {
+        "tags": [
+          "Installed Apps"
+        ],
+        "summary": "Get Currently Active Foreground App (Parent View)",
+        "description": "Parent queries which application is currently active/open in the foreground on the child's device right now.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "childId",
+            "in": "path",
+            "required": true,
+            "description": "UUID of the child",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "c8d2e3f4-5678-4321-9876-abcdef012345"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Currently open app retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CurrentAppResponse"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - Requires parent JWT token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Child not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/device/online": {
+      "put": {
+        "tags": [
+          "Device"
+        ],
+        "summary": "Update Child Device Online Status (PUT Alias)",
+        "description": "Child device background service or network state listener reports its live internet connection state (online/offline, WiFi SSID, and cellular network type). Automatically alerts the parent's dashboard in real time via Socket.IO.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "isOnline"
+                ],
+                "properties": {
+                  "isOnline": {
+                    "type": "boolean",
+                    "example": true,
+                    "description": "True if device is currently connected to the internet (via Wi-Fi or cellular data)"
+                  },
+                  "networkType": {
+                    "type": "string",
+                    "example": "WIFI",
+                    "description": "Optional network connection type ('WIFI', 'CELLULAR', 'ETHERNET', 'NONE')"
+                  },
+                  "wifiSsid": {
+                    "type": "string",
+                    "example": "Home_5G",
+                    "description": "Optional connected Wi-Fi SSID"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Online status updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "childId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "isOnline": {
+                          "type": "boolean",
+                          "example": true
+                        },
+                        "lastSeenAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "message": {
+                          "type": "string",
+                          "example": "Child device is now marked as online."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Device"
+        ],
+        "summary": "Update Child Device Online Status (PATCH Alias)",
+        "description": "Child device background service or network state listener reports its live internet connection state (online/offline, WiFi SSID, and cellular network type). Automatically alerts the parent's dashboard in real time via Socket.IO.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "isOnline"
+                ],
+                "properties": {
+                  "isOnline": {
+                    "type": "boolean",
+                    "example": true,
+                    "description": "True if device is currently connected to the internet (via Wi-Fi or cellular data)"
+                  },
+                  "networkType": {
+                    "type": "string",
+                    "example": "WIFI",
+                    "description": "Optional network connection type ('WIFI', 'CELLULAR', 'ETHERNET', 'NONE')"
+                  },
+                  "wifiSsid": {
+                    "type": "string",
+                    "example": "Home_5G",
+                    "description": "Optional connected Wi-Fi SSID"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Online status updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "childId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "isOnline": {
+                          "type": "boolean",
+                          "example": true
+                        },
+                        "lastSeenAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "message": {
+                          "type": "string",
+                          "example": "Child device is now marked as online."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications": {
+      "get": {
+        "tags": [
+          "Notifications & Alerts"
+        ],
+        "summary": "Get Parent Alerts & Notifications",
+        "description": "Retrieve paginated list of safety alerts and notifications for the authenticated parent. Supports filtering by childId, isRead status, severity ('info', 'warning', 'critical'), and alert type.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            },
+            "description": "Page number"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 20
+            },
+            "description": "Number of notifications per page"
+          },
+          {
+            "name": "childId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Filter by specific child UUID"
+          },
+          {
+            "name": "isRead",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "Filter by read status (true or false)"
+          },
+          {
+            "name": "severity",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "info",
+                "warning",
+                "critical"
+              ]
+            },
+            "description": "Filter by severity level"
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Filter by notification type (e.g. LOW_BATTERY, WEBSITE_BLOCKED, SCREEN_TIME_REQUEST)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Notifications retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GetNotificationsResponse"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - Requires parent role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/unread-count": {
+      "get": {
+        "tags": [
+          "Notifications & Alerts"
+        ],
+        "summary": "Get Unread Notifications Count Badge",
+        "description": "Returns the count of unread notifications, including broken down counts for critical alerts and warnings, for app bar badges.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "childId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional child UUID filter"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Unread count retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/UnreadCountResponse"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/{id}/read": {
+      "patch": {
+        "tags": [
+          "Notifications & Alerts"
+        ],
+        "summary": "Mark Notification as Read (PATCH)",
+        "description": "Marks a single safety alert or notification as read.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Notification UUID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Notification marked as read successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MarkNotificationReadResponse"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Notification not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Notifications & Alerts"
+        ],
+        "summary": "Mark Notification as Read (PUT Alias)",
+        "description": "Alias for marking a single notification as read.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Notification UUID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Notification marked as read successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MarkNotificationReadResponse"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/read-all": {
+      "patch": {
+        "tags": [
+          "Notifications & Alerts"
+        ],
+        "summary": "Mark All Notifications as Read (PATCH)",
+        "description": "Marks all unread notifications for the parent as read. Optionally takes childId to mark read only for a specific child.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "childId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Optional child UUID filter"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Notifications marked as read successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MarkAllReadResponse"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Notifications & Alerts"
+        ],
+        "summary": "Mark All Notifications as Read (PUT Alias)",
+        "description": "Alias for marking all notifications as read.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "childId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Optional child UUID filter"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Notifications marked as read successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MarkAllReadResponse"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/{id}": {
+      "delete": {
+        "tags": [
+          "Notifications & Alerts"
+        ],
+        "summary": "Delete Notification",
+        "description": "Deletes a safety alert or notification from the parent's inbox.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Notification UUID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Notification deleted successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "message": {
+                          "type": "string",
+                          "example": "Notification deleted successfully."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Notification not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/emergency/voice-note": {
+      "post": {
+        "tags": [
+          "Emergency Alerts & Voice Notes"
+        ],
+        "summary": "Send Emergency Voice Note (Auto-Play at Full Volume)",
+        "description": "Parent records or uploads an emergency voice message. The backend immediately dispatches an urgent Socket.IO command and a high-priority FCM background silent push to the child device. The device wakes up from sleep/Doze mode, overrides silent/DND mode, turns on screen, boosts volume to 100%, and auto-plays the audio immediately even while locked.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/SendEmergencyVoiceNoteRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendEmergencyVoiceNoteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Emergency voice note sent and broadcasted to child device",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SendVoiceNoteResponse"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Child not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/emergency/voice-notes/{childId}": {
+      "get": {
+        "tags": [
+          "Emergency Alerts & Voice Notes"
+        ],
+        "summary": "Get Emergency Voice Notes History (Parent View)",
+        "description": "Parent retrieves paginated history of all emergency voice notes sent to a specific child, including playback timestamps and status.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "childId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Child UUID"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "History of emergency voice notes retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/EmergencyVoiceNotesListResponse"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Child not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/emergency/voice-note/{id}": {
+      "get": {
+        "tags": [
+          "Emergency Alerts & Voice Notes"
+        ],
+        "summary": "Get Single Emergency Voice Note",
+        "description": "Parent views full details of a specific emergency voice note.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Emergency Voice Note UUID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Emergency voice note retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "voiceNote": {
+                          "$ref": "#/components/schemas/EmergencyVoiceNoteItem"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Voice note not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/emergency/voice-note/{id}/status": {
+      "patch": {
+        "tags": [
+          "Emergency Alerts & Voice Notes"
+        ],
+        "summary": "Update Voice Note Playback Status (Child or Parent)",
+        "description": "Child device updates playback progress (DELIVERED, PLAYING, PLAYED, FAILED). Relays live update to the parent's socket room.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Voice Note UUID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVoiceNoteStatusRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Voice note status updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/UpdateVoiceNoteStatusResponse"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Voice note not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Emergency Alerts & Voice Notes"
+        ],
+        "summary": "Update Voice Note Playback Status (PUT Alias)",
+        "description": "Alias for updating playback progress.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Voice Note UUID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVoiceNoteStatusRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Voice note status updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/UpdateVoiceNoteStatusResponse"
+                    }
+                  }
                 }
               }
             }

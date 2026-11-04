@@ -4,7 +4,12 @@ import { SOCKET_EVENTS, SOCKET_ROOMS } from "../../constant/socket";
 import { SocketUser, SocketChild } from "../handshake";
 import { Child } from "../../models/Child";
 import { DeviceService } from "../../modules/device/device.service";
-import { IDeviceProfileUploadPayload } from "../../interfaces/device.interface";
+import { EmergencyService } from "../../modules/emergency/emergency.service";
+import {
+  IDeviceProfileUploadPayload,
+  IDeviceOnlineStatusUploadPayload,
+  IDeviceBatteryUploadPayload,
+} from "../../interfaces/device.interface";
 
 type AckResponse = (res: { success: boolean; data?: unknown; error?: string }) => void;
 
@@ -56,9 +61,7 @@ export const registerDeviceSocketHandlers = (_io: SocketServer, socket: Socket):
       },
     );
 
-    // Join a specific child's device room for live monitoring — only that
-    // child's actual parent (or an admin) may join, since this room will
-    // carry live telemetry including GPS coordinates.
+    // Join a specific child's device room for live monitoring
     socket.on(
       "device:join",
       async (
@@ -88,9 +91,7 @@ export const registerDeviceSocketHandlers = (_io: SocketServer, socket: Socket):
   }
 
   if (child) {
-    // Live current-status report from the child device itself — the
-    // primary ingestion path for frequent telemetry pings. childId/parentId
-    // always come from the authenticated socket, never from the payload.
+    // Live current-status report from the child device itself
     socket.on(
       "device:telemetry",
       async (payload: IDeviceProfileUploadPayload, ack?: AckResponse) => {
@@ -105,6 +106,50 @@ export const registerDeviceSocketHandlers = (_io: SocketServer, socket: Socket):
           ack?.({
             success: false,
             error: error instanceof Error ? error.message : "Unknown error",
+          });
+        }
+      },
+    );
+
+    // Live internet / network connectivity change reported by child device
+    socket.on(
+      "device:connectivity",
+      async (payload: IDeviceOnlineStatusUploadPayload, ack?: AckResponse) => {
+        try {
+          const result = await DeviceService.updateDeviceOnlineStatus(
+            child.childId,
+            child.parentId,
+            {
+              isOnline: Boolean(payload?.isOnline),
+              networkType: payload?.networkType,
+              wifiSsid: payload?.wifiSsid,
+            },
+          );
+          ack?.({ success: true, data: result });
+        } catch (error) {
+          ack?.({
+            success: false,
+            error: error instanceof Error ? error.message : "Unknown error",
+          });
+        }
+      },
+    );
+
+    // Live battery status update reported by child device
+    socket.on(
+      "device:battery",
+      async (payload: IDeviceBatteryUploadPayload, ack?: AckResponse) => {
+        try {
+          const result = await DeviceService.updateDeviceBattery(
+            child.childId,
+            child.parentId,
+            payload,
+          );
+          ack?.({ success: true, data: result });
+        } catch (error) {
+          ack?.({
+            success: false,
+            error: error instanceof Error ? error.message : "Failed to update battery status",
           });
         }
       },
@@ -126,6 +171,32 @@ export const registerDeviceSocketHandlers = (_io: SocketServer, socket: Socket):
           ack?.({
             success: false,
             error: error instanceof Error ? error.message : "Unknown error",
+          });
+        }
+      },
+    );
+
+    // Live playback acknowledgment from child device for Emergency Voice Notes
+    socket.on(
+      SOCKET_EVENTS.EMERGENCY_VN_ACKNOWLEDGED,
+      async (
+        payload: { voiceNoteId: string; status: any; failureReason?: string },
+        ack?: AckResponse,
+      ) => {
+        try {
+          if (!payload?.voiceNoteId || !payload?.status) {
+            return ack?.({ success: false, error: "voiceNoteId and status are required." });
+          }
+          const result = await EmergencyService.updateVoiceNoteStatus(
+            payload.voiceNoteId,
+            payload.status,
+            payload.failureReason,
+          );
+          ack?.({ success: true, data: result });
+        } catch (error) {
+          ack?.({
+            success: false,
+            error: error instanceof Error ? error.message : "Failed to acknowledge voice note",
           });
         }
       },

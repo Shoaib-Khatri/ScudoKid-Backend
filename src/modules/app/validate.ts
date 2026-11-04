@@ -1,5 +1,9 @@
 import Boom from "@hapi/boom";
-import { IInstalledAppPayload } from "../../interfaces/app.interface";
+import {
+  IInstalledAppPayload,
+  IAppForegroundPayload,
+  ISyncAppUsagePayload,
+} from "../../interfaces/app.interface";
 
 export const AppValidator = {
   /**
@@ -60,6 +64,55 @@ export const AppValidator = {
     return {
       packageName: payload.packageName.trim(),
       isBlocked: payload.isBlocked,
+    };
+  },
+
+  /**
+   * Validates a foreground app change payload.
+   */
+  ensureForegroundPayload(payload: any): IAppForegroundPayload {
+    if (!payload || typeof payload !== "object") {
+      throw Boom.badRequest("Invalid foreground app payload.");
+    }
+    if (payload.isClosed) {
+      return {
+        packageName: payload.packageName ? String(payload.packageName).trim() : "",
+        isClosed: true,
+      };
+    }
+    if (!payload.packageName || !String(payload.packageName).trim()) {
+      throw Boom.badRequest("packageName is required when an app is opened.");
+    }
+    return {
+      packageName: String(payload.packageName).trim(),
+      appName: payload.appName ? String(payload.appName).trim() : undefined,
+      category: payload.category ? String(payload.category).trim() : undefined,
+      openedAt: payload.openedAt ? String(payload.openedAt).trim() : undefined,
+      isClosed: false,
+    };
+  },
+
+  /**
+   * Validates a sync app usage payload.
+   */
+  ensureSyncUsagePayload(payload: any): ISyncAppUsagePayload {
+    if (!payload || !Array.isArray(payload.apps)) {
+      throw Boom.badRequest("apps array is required.");
+    }
+    return {
+      date: payload.date ? String(payload.date).trim() : undefined,
+      apps: payload.apps.map((a: any) => {
+        if (!a || !a.packageName || typeof a.usageSeconds !== "number") {
+          throw Boom.badRequest("Each app must include packageName and numeric usageSeconds.");
+        }
+        return {
+          packageName: String(a.packageName).trim(),
+          appName: a.appName ? String(a.appName).trim() : undefined,
+          usageSeconds: Math.max(0, Math.floor(a.usageSeconds)),
+          launchCount: typeof a.launchCount === "number" ? Math.max(0, Math.floor(a.launchCount)) : undefined,
+          date: a.date ? String(a.date).trim() : undefined,
+        };
+      }),
     };
   },
 };

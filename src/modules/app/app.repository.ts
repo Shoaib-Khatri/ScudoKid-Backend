@@ -1,10 +1,17 @@
 import { InstalledApp, InstalledAppInstance } from "../../models/InstalledApp";
+import { AppDailyUsage, AppDailyUsageInstance } from "../../models/AppDailyUsage";
+import { Child } from "../../models/Child";
 import {
   IInstalledAppPayload,
   IInstalledAppAttributes,
   IInstalledAppCreationAttributes,
+  ISingleAppUsageRecord,
+  IAppUsageItem,
+  IChildAppUsageResponse,
 } from "../../interfaces/app.interface";
 import { hasAppIcon, getAppIconUrl } from "../../helpers/iconStorage";
+
+export const getTodayDateString = (): string => new Date().toISOString().slice(0, 10);
 
 /**
  * Finds all currently-installed (not soft-deleted) apps for a child.
@@ -289,6 +296,381 @@ export const findBlockedPackageNamesByChild = async (
   return blockedApps.map((app) => app.packageName);
 };
 
+/**
+ * Updates the currently opened (foreground) app for a child.
+ * If packageName is provided and isClosed is not true:
+ *   - Closes previously open apps in both InstalledApp and AppDailyUsage.
+ *   - Marks the target app as isCurrentlyOpen = true.
+ *   - Upserts today's AppDailyUsage record with incremented launchCount and lastOpenedAt.
+ *   - Updates Child.deviceInfo.currentApp.
+ * If packageName is null/empty or isClosed is true:
+ *   - Marks currently open apps as isCurrentlyOpen = false.
+ *   - Clears Child.deviceInfo.currentApp.
+ */
+export const setForegroundApp = async (
+  childId: string,
+  packageName: string | null | undefined,
+  appName?: string,
+  category?: string,
+  openedAt?: Date | string | null,
+  isClosed?: boolean,
+): Promise<IAppUsageItem | null> => {
+  const now = openedAt ? new Date(openedAt) : new Date();
+  const today = getTodayDateString();
+
+  // If app is closed, device locked, or returned to launcher home
+  if (isClosed || !packageName || !packageName.trim()) {
+    await Promise.all([
+      InstalledApp.update(
+        { isCurrentlyOpen: false },
+        { where: { childId, isCurrentlyOpen: true } },
+      ),
+      AppDailyUsage.update(
+        { isCurrentlyOpen: false, lastClosedAt: now },
+        { where: { childId, isCurrentlyOpen: true } },
+      ),
+    ]);
+
+    const child = await Child.findByPk(childId);
+    if (child) {
+      const existingInfo = (child.deviceInfo as Record<string, any>) || {};
+      await child.update({
+        deviceInfo: { ...existingInfo, currentApp: null },
+        lastSeenAt: now,
+      });
+    }
+
+    return null;
+  }
+
+  const pkg = packageName.trim();
+
+  // 1. Close any previously open apps for this child
+  await Promise.all([
+    InstalledApp.update(
+      { isCurrentlyOpen: false },
+      { where: { childId, isCurrentlyOpen: true } },
+    ),
+    AppDailyUsage.update(
+      { isCurrentlyOpen: false, lastClosedAt: now },
+      { where: { childId, isCurrentlyOpen: true } },
+    ),
+  ]);
+
+  // 2. Find or create the InstalledApp record
+  let installedApp = await InstalledApp.findOne({
+    where: { childId, packageName: pkg },
+  });
+
+  let resolvedIcon = installedApp?.icon || null;
+  if (!resolvedIcon && hasAppIcon(pkg)) {
+    resolvedIcon = getAppIconUrl(pkg);
+  }
+
+  if (installedApp) {
+    await installedApp.update({
+      isCurrentlyOpen: true,
+      lastUsedAt: now,
+      lastSeenAt: now,
+      appName: appName || installedApp.appName,
+      category: category || installedApp.category,
+      icon: resolvedIcon,
+      uninstalledAt: null,
+    });
+  } else {
+    installedApp = (await InstalledApp.create({
+      childId,
+      packageName: pkg,
+      appName: appName || pkg,
+      category: category || null,
+      icon: resolvedIcon,
+      isCurrentlyOpen: true,
+      lastUsedAt: now,
+      lastSeenAt: now,
+    })) as InstalledAppInstance;
+  }
+
+  // 3. Upsert today's AppDailyUsage record
+  let dailyUsage = await AppDailyUsage.findOne({
+    where: { childId, date: today, packageName: pkg },
+  });
+
+  if (dailyUsage) {
+    await dailyUsage.update({
+      isCurrentlyOpen: true,
+      lastOpenedAt: now,
+      launchCount: dailyUsage.launchCount + 1,
+      appName: appName || dailyUsage.appName,
+    });
+  } else {
+    dailyUsage = (await AppDailyUsage.create({
+      childId,
+      packageName: pkg,
+      appName: appName || installedApp.appName || pkg,
+      date: today,
+      usageSeconds: 0,
+      launchCount: 1,
+      isCurrentlyOpen: true,
+      lastOpenedAt: now,
+    })) as AppDailyUsageInstance;
+  }
+
+  // 4. Update child deviceInfo.currentApp
+  const child = await Child.findByPk(childId);
+  if (child) {
+    const existingInfo = (child.deviceInfo as Record<string, any>) || {};
+    await child.update({
+      deviceInfo: {
+        ...existingInfo,
+        currentApp: {
+          packageName: pkg,
+          appName: installedApp.appName,
+          category: installedApp.category,
+          icon: resolvedIcon,
+          openedAt: now.toISOString(),
+        },
+      },
+      lastSeenAt: now,
+    });
+  }
+
+  return {
+    packageName: pkg,
+    appName: installedApp.appName,
+    icon: resolvedIcon,
+    category: installedApp.category,
+    isBlocked: installedApp.isBlocked,
+    usageSeconds: dailyUsage.usageSeconds,
+    usageMinutes: Math.round(dailyUsage.usageSeconds / 60),
+    launchCount: dailyUsage.launchCount,
+    isCurrentlyOpen: true,
+    lastOpenedAt: now,
+    percentage: 0,
+  };
+};
+
+/**
+ * Persists cumulative app usage stats reported by child device for a given day.
+ */
+export const recordAppUsage = async (
+  childId: string,
+  date: string,
+  apps: ISingleAppUsageRecord[],
+): Promise<IChildAppUsageResponse> => {
+  const targetDate = date || getTodayDateString();
+  const now = new Date();
+
+  // 1. Process and upsert each app's usage
+  for (const item of apps) {
+    if (!item.packageName || typeof item.usageSeconds !== "number") continue;
+    const pkg = item.packageName.trim();
+    const usageSec = Math.max(0, Math.floor(item.usageSeconds));
+    const launchCount = typeof item.launchCount === "number" ? Math.max(0, item.launchCount) : undefined;
+
+    const existingUsage = await AppDailyUsage.findOne({
+      where: { childId, date: targetDate, packageName: pkg },
+    });
+
+    if (existingUsage) {
+      await existingUsage.update({
+        usageSeconds: Math.max(existingUsage.usageSeconds, usageSec),
+        launchCount:
+          launchCount !== undefined
+            ? Math.max(existingUsage.launchCount, launchCount)
+            : existingUsage.launchCount,
+        appName: item.appName || existingUsage.appName,
+      });
+    } else {
+      await AppDailyUsage.create({
+        childId,
+        packageName: pkg,
+        appName: item.appName || pkg,
+        date: targetDate,
+        usageSeconds: usageSec,
+        launchCount: launchCount ?? 1,
+        isCurrentlyOpen: false,
+      });
+    }
+
+    // Also update InstalledApp for today
+    if (targetDate === getTodayDateString()) {
+      await InstalledApp.update(
+        {
+          dailyUsageSeconds: usageSec,
+          lastUsedAt: now,
+        },
+        { where: { childId, packageName: pkg } },
+      );
+    }
+  }
+
+  // 2. Return the consolidated daily app usage
+  return getDailyAppUsage(childId, targetDate);
+};
+
+/**
+ * Retrieves the daily app usage breakdown for a child on a given date.
+ */
+export const getDailyAppUsage = async (
+  childId: string,
+  date?: string,
+): Promise<IChildAppUsageResponse> => {
+  const targetDate = date || getTodayDateString();
+
+  const [usageRecords, installedApps] = await Promise.all([
+    AppDailyUsage.findAll({
+      where: { childId, date: targetDate },
+      order: [["usageSeconds", "DESC"]],
+    }),
+    InstalledApp.findAll({
+      where: { childId },
+    }),
+  ]);
+
+  const installedByPkg = new Map(installedApps.map((app) => [app.packageName, app]));
+
+  let totalUsageSeconds = 0;
+  for (const u of usageRecords) {
+    totalUsageSeconds += u.usageSeconds;
+  }
+  const totalUsageMinutes = Math.round(totalUsageSeconds / 60);
+
+  let currentlyOpenApp: IAppUsageItem | null = null;
+
+  const apps: IAppUsageItem[] = usageRecords.map((record) => {
+    const installed = installedByPkg.get(record.packageName);
+    let icon = installed?.icon || null;
+    if (!icon && hasAppIcon(record.packageName)) {
+      icon = getAppIconUrl(record.packageName);
+    }
+
+    const percentage =
+      totalUsageSeconds > 0
+        ? Number(((record.usageSeconds / totalUsageSeconds) * 100).toFixed(1))
+        : 0;
+
+    const item: IAppUsageItem = {
+      packageName: record.packageName,
+      appName: record.appName || installed?.appName || record.packageName,
+      icon,
+      category: installed?.category || null,
+      isBlocked: installed?.isBlocked ?? false,
+      usageSeconds: record.usageSeconds,
+      usageMinutes: Math.round(record.usageSeconds / 60),
+      launchCount: record.launchCount,
+      isCurrentlyOpen: record.isCurrentlyOpen,
+      lastOpenedAt: record.lastOpenedAt,
+      percentage,
+    };
+
+    if (record.isCurrentlyOpen) {
+      currentlyOpenApp = item;
+    }
+
+    return item;
+  });
+
+  // If no record has isCurrentlyOpen = true in AppDailyUsage, check InstalledApp
+  if (!currentlyOpenApp) {
+    const openInstalled = installedApps.find((app) => app.isCurrentlyOpen && !app.uninstalledAt);
+    if (openInstalled) {
+      let icon = openInstalled.icon || null;
+      if (!icon && hasAppIcon(openInstalled.packageName)) {
+        icon = getAppIconUrl(openInstalled.packageName);
+      }
+      currentlyOpenApp = {
+        packageName: openInstalled.packageName,
+        appName: openInstalled.appName,
+        icon,
+        category: openInstalled.category,
+        isBlocked: openInstalled.isBlocked,
+        usageSeconds: openInstalled.dailyUsageSeconds ?? 0,
+        usageMinutes: Math.round((openInstalled.dailyUsageSeconds ?? 0) / 60),
+        launchCount: 1,
+        isCurrentlyOpen: true,
+        lastOpenedAt: openInstalled.lastUsedAt,
+        percentage: 0,
+      };
+    }
+  }
+
+  return {
+    childId,
+    date: targetDate,
+    totalUsageSeconds,
+    totalUsageMinutes,
+    currentlyOpenApp,
+    apps,
+    message: apps.length > 0 ? "App usage retrieved successfully." : "No app usage recorded for this date.",
+  };
+};
+
+/**
+ * Retrieves the currently foreground app for a child device.
+ */
+export const getCurrentlyOpenApp = async (
+  childId: string,
+): Promise<IAppUsageItem | null> => {
+  const today = getTodayDateString();
+
+  // 1. Look for currently open in AppDailyUsage
+  const activeDaily = await AppDailyUsage.findOne({
+    where: { childId, date: today, isCurrentlyOpen: true },
+  });
+
+  if (activeDaily) {
+    const installed = await InstalledApp.findOne({
+      where: { childId, packageName: activeDaily.packageName },
+    });
+    let icon = installed?.icon || null;
+    if (!icon && hasAppIcon(activeDaily.packageName)) {
+      icon = getAppIconUrl(activeDaily.packageName);
+    }
+
+    return {
+      packageName: activeDaily.packageName,
+      appName: activeDaily.appName || installed?.appName || activeDaily.packageName,
+      icon,
+      category: installed?.category || null,
+      isBlocked: installed?.isBlocked ?? false,
+      usageSeconds: activeDaily.usageSeconds,
+      usageMinutes: Math.round(activeDaily.usageSeconds / 60),
+      launchCount: activeDaily.launchCount,
+      isCurrentlyOpen: true,
+      lastOpenedAt: activeDaily.lastOpenedAt,
+      percentage: 0,
+    };
+  }
+
+  // 2. Check InstalledApp
+  const openInstalled = await InstalledApp.findOne({
+    where: { childId, isCurrentlyOpen: true, uninstalledAt: null },
+  });
+
+  if (openInstalled) {
+    let icon = openInstalled.icon || null;
+    if (!icon && hasAppIcon(openInstalled.packageName)) {
+      icon = getAppIconUrl(openInstalled.packageName);
+    }
+
+    return {
+      packageName: openInstalled.packageName,
+      appName: openInstalled.appName,
+      icon,
+      category: openInstalled.category,
+      isBlocked: openInstalled.isBlocked,
+      usageSeconds: openInstalled.dailyUsageSeconds ?? 0,
+      usageMinutes: Math.round((openInstalled.dailyUsageSeconds ?? 0) / 60),
+      launchCount: 1,
+      isCurrentlyOpen: true,
+      lastOpenedAt: openInstalled.lastUsedAt,
+      percentage: 0,
+    };
+  }
+
+  return null;
+};
+
 export const AppRepository = {
   findActiveAppsByChild,
   findByChildAndPackage,
@@ -298,7 +680,10 @@ export const AppRepository = {
   updateAppIconByPackage,
   setAppBlockStatus,
   findBlockedPackageNamesByChild,
+  setForegroundApp,
+  recordAppUsage,
+  getDailyAppUsage,
+  getCurrentlyOpenApp,
 };
 
 export default AppRepository;
-

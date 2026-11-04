@@ -65,3 +65,63 @@ export const blockAppHandler = asyncHandler(
   },
 );
 
+// Child device reports real-time foreground app changes (child JWT)
+export const recordForegroundAppHandler = asyncHandler(
+  async (req: Request, res: Response): Promise<void> => {
+    const childId = req.child!.childId;
+    const parentId = req.child!.parentId;
+    const childName = req.child!.name;
+
+    const result = await AppService.recordForegroundApp(
+      childId,
+      parentId,
+      childName,
+      req.body,
+    );
+
+    respond(res, result, 200);
+  },
+);
+
+// Child device syncs cumulative app usage records (child JWT)
+export const syncAppUsageHandler = asyncHandler(
+  async (req: Request, res: Response): Promise<void> => {
+    const childId = req.child!.childId;
+    const parentId = req.child!.parentId;
+    const childName = req.child!.name;
+
+    const result = await AppService.syncAppUsage(
+      childId,
+      parentId,
+      childName,
+      req.body,
+    );
+
+    respond(res, result, 200);
+  },
+);
+
+// Parent retrieves daily app usage breakdown for a child (parent JWT)
+export const getChildAppUsageHandler = asyncHandler(
+  async (req: Request, res: Response): Promise<void> => {
+    const parentId = req.user!.id;
+    const { childId } = req.params;
+    const date = req.query.date as string | undefined;
+
+    const result = await AppService.getChildAppUsage(parentId, childId, date);
+
+    respond(res, result, 200);
+  },
+);
+
+// Parent checks which app is currently open on child's device (parent JWT)
+export const getCurrentOpenAppHandler = asyncHandler(
+  async (req: Request, res: Response): Promise<void> => {
+    const parentId = req.user!.id;
+    const { childId } = req.params;
+
+    const result = await AppService.getCurrentOpenApp(parentId, childId);
+
+    respond(res, result, 200);
+  },
+);

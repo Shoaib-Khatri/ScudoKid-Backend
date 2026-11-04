@@ -13,6 +13,9 @@ export interface IInstalledAppAttributes {
   category?: string | null;
   isSystemApp: boolean;
   isBlocked: boolean;
+  isCurrentlyOpen?: boolean;
+  lastUsedAt?: Date | string | null;
+  dailyUsageSeconds?: number;
   blockedAt?: Date | string | null;
   installedAt?: Date | string | null;
   lastSeenAt: Date;
@@ -26,6 +29,9 @@ export type IInstalledAppCreationAttributes = Optional<
   | "id"
   | "isSystemApp"
   | "isBlocked"
+  | "isCurrentlyOpen"
+  | "lastUsedAt"
+  | "dailyUsageSeconds"
   | "blockedAt"
   | "lastSeenAt"
   | "versionName"
@@ -34,6 +40,27 @@ export type IInstalledAppCreationAttributes = Optional<
   | "category"
   | "installedAt"
   | "uninstalledAt"
+>;
+
+// ==================== APP DAILY USAGE MODEL ====================
+export interface IAppDailyUsageAttributes {
+  id: string;
+  childId: string;
+  packageName: string;
+  appName: string;
+  date: string; // YYYY-MM-DD
+  usageSeconds: number;
+  launchCount: number;
+  isCurrentlyOpen: boolean;
+  lastOpenedAt?: Date | null;
+  lastClosedAt?: Date | null;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+export type IAppDailyUsageCreationAttributes = Optional<
+  IAppDailyUsageAttributes,
+  "id" | "usageSeconds" | "launchCount" | "isCurrentlyOpen" | "lastOpenedAt" | "lastClosedAt"
 >;
 
 // ==================== PAYLOADS ====================
@@ -55,6 +82,27 @@ export interface ISyncInstalledAppsPayload {
 export interface IBlockAppPayload {
   packageName: string;
   isBlocked: boolean;
+}
+
+export interface IAppForegroundPayload {
+  packageName: string;
+  appName?: string;
+  category?: string;
+  openedAt?: string;
+  isClosed?: boolean;
+}
+
+export interface ISingleAppUsageRecord {
+  packageName: string;
+  appName?: string;
+  usageSeconds: number;
+  launchCount?: number;
+  date?: string;
+}
+
+export interface ISyncAppUsagePayload {
+  date?: string;
+  apps: ISingleAppUsageRecord[];
 }
 
 // ==================== RESPONSES ====================
@@ -87,5 +135,35 @@ export interface IBlockAppResponse {
   appName?: string;
   isBlocked: boolean;
   blockedAt?: Date | string | null;
+  message: string;
+}
+
+export interface IAppUsageItem {
+  packageName: string;
+  appName: string;
+  icon?: string | null;
+  category?: string | null;
+  isBlocked: boolean;
+  usageSeconds: number;
+  usageMinutes: number;
+  launchCount: number;
+  isCurrentlyOpen: boolean;
+  lastOpenedAt?: Date | string | null;
+  percentage: number;
+}
+
+export interface IChildAppUsageResponse {
+  childId: string;
+  date: string;
+  totalUsageSeconds: number;
+  totalUsageMinutes: number;
+  currentlyOpenApp: IAppUsageItem | null;
+  apps: IAppUsageItem[];
+  message: string;
+}
+
+export interface ICurrentAppResponse {
+  childId: string;
+  currentlyOpenApp: IAppUsageItem | null;
   message: string;
 }

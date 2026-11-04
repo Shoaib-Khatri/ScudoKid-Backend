@@ -25,8 +25,20 @@ const ALLOWED_MIME_TYPES = new Set([
   "application/pdf",
   "application/json",
   "text/plain",
+  "audio/mpeg",
+  "audio/mp3",
+  "audio/mp4",
+  "audio/m4a",
+  "audio/x-m4a",
+  "audio/aac",
+  "audio/wav",
+  "audio/wave",
+  "audio/x-wav",
+  "audio/ogg",
+  "audio/webm",
+  "audio/3gpp",
 ]);
-const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
 // Storage Configuration
 const storage: StorageEngine = multer.diskStorage({
