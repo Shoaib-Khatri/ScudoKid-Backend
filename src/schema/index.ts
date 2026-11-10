@@ -15,6 +15,7 @@ import {
 } from "./onboarding.schema";
 import { initiatePairingSchema, confirmPairingSchema, unpairChildSchema } from "./pairing.schema";
 import {
+  getAllChildrenSchema,
   getChildByIdSchema,
   lockChildDeviceSchema,
   getChildPoliciesSchema,
@@ -129,6 +130,9 @@ export const schemas: { [key: string]: { [method: string]: Joi.ObjectSchema } } 
   },
 
   // Child routes
+  "/child/all": {
+    GET: getAllChildrenSchema,
+  },
   "/child/policies": {
     GET: getChildPoliciesSchema,
   },

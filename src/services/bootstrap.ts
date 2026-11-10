@@ -5,7 +5,7 @@ import { logger } from "../config/logger";
 import { isDev } from "../config/env";
 import { initSocket } from "../socket";
 import { seedRoles } from "../seed";
-// import "../models";
+import "../models";
 
 const startServer = (httpServer: HttpServer, port: number, statusMessage: string): void => {
   httpServer.listen(port, () => {

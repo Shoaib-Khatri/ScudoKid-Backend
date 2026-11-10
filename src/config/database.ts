@@ -1,5 +1,6 @@
 import { Sequelize } from "sequelize";
 import { isDev } from "./env";
+import { ensureSchemaIntegrity } from "./migrate";
 import { logger } from "./logger";
 
 const dbUrl = new URL(process.env.DATABASE_URL || "postgres://postgres:postgres@localhost:5432/scudokid");
@@ -68,6 +69,9 @@ export const syncDatabase = async (): Promise<void> => {
       }
     }
   }
+
+  // Idempotently apply missing columns to existing tables where alter: true was skipped or failed
+  await ensureSchemaIntegrity();
 };
 
 export default sequelize;
