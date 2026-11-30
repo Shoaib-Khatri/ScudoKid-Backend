@@ -8,6 +8,7 @@ import {
   recordForegroundAppHandler,
   syncAppUsageHandler,
   getChildAppUsageHandler,
+  getChildAppUsageHistoryHandler,
   getCurrentOpenAppHandler,
 } from "./app.controller";
 import { authMiddleware, authorizeRoles, UserRoles } from "../../middleware/auth.middleware";
@@ -37,6 +38,14 @@ router.get(
   authMiddleware,
   authorizeRoles([UserRoles.PARENT]),
   getChildAppUsageHandler,
+);
+
+// Parent retrieves 7-day (configurable) usage history for a specific app (parent JWT)
+router.get(
+  "/:childId/usage/history",
+  authMiddleware,
+  authorizeRoles([UserRoles.PARENT]),
+  getChildAppUsageHistoryHandler,
 );
 
 // Parent checks which app is currently open in the foreground (parent JWT)

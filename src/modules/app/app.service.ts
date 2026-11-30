@@ -15,6 +15,7 @@ import {
   ISyncAppUsagePayload,
   IChildAppUsageResponse,
   ICurrentAppResponse,
+  IAppUsageHistoryResponse,
 } from "../../interfaces/app.interface";
 import {
   processAppIcons,
@@ -349,6 +350,21 @@ export const getChildAppUsage = async (
 };
 
 /**
+ * Retrieves day-by-day usage history for a single app over the last `days`
+ * days for a child (parent endpoint).
+ */
+export const getChildAppUsageHistory = async (
+  parentId: string,
+  childId: string,
+  rawPackageName: unknown,
+  rawDays: unknown,
+): Promise<IAppUsageHistoryResponse> => {
+  await OnboardingRepository.findChildForParentOrThrow(childId, parentId);
+  const { packageName, days } = AppValidator.ensureUsageHistoryQuery(rawPackageName, rawDays);
+  return AppRepository.getAppUsageHistoryForPackage(childId, packageName, days);
+};
+
+/**
  * Retrieves the currently open app for a child (parent endpoint).
  */
 export const getCurrentOpenApp = async (
@@ -378,6 +394,7 @@ export const AppService = {
   recordForegroundApp,
   syncAppUsage,
   getChildAppUsage,
+  getChildAppUsageHistory,
   getCurrentOpenApp,
 };
 

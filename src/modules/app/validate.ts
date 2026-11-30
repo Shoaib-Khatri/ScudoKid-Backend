@@ -115,6 +115,26 @@ export const AppValidator = {
       }),
     };
   },
+
+  /**
+   * Validates query params for a per-app usage history lookup.
+   */
+  ensureUsageHistoryQuery(
+    packageName: unknown,
+    days: unknown,
+  ): { packageName: string; days: number } {
+    if (!packageName || !String(packageName).trim()) {
+      throw Boom.badRequest("packageName query param is required.");
+    }
+    const parsedDays = days !== undefined ? Number(days) : 7;
+    if (!Number.isInteger(parsedDays) || parsedDays < 1 || parsedDays > 90) {
+      throw Boom.badRequest("days must be an integer between 1 and 90.");
+    }
+    return {
+      packageName: String(packageName).trim(),
+      days: parsedDays,
+    };
+  },
 };
 
 export default AppValidator;

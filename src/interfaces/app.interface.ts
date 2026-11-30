@@ -167,3 +167,23 @@ export interface ICurrentAppResponse {
   currentlyOpenApp: IAppUsageItem | null;
   message: string;
 }
+
+export interface IAppUsageHistoryDay {
+  date: string;
+  usageSeconds: number;
+  usageMinutes: number;
+  launchCount: number;
+}
+
+export interface IAppUsageHistoryResponse {
+  childId: string;
+  packageName: string;
+  appName: string;
+  days: number;
+  startDate: string;
+  endDate: string;
+  totalUsageSeconds: number;
+  totalUsageMinutes: number;
+  history: IAppUsageHistoryDay[];
+  message: string;
+}

@@ -39,6 +39,7 @@ All parent endpoints require an `Authorization: Bearer <parent_jwt>` header.
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/v1/apps/:childId/current` | `childId` (Path) | Retrieves the app currently running in the foreground on the child's device right now |
 | `GET` | `/api/v1/apps/:childId/usage` | `childId` (Path), `date` (Query: `YYYY-MM-DD`, optional) | Retrieves total daily app usage and ranked breakdown per app |
+| `GET` | `/api/v1/apps/:childId/usage/history` | `childId` (Path), `packageName` (Query, required), `days` (Query, optional, default `7`, max `90`) | Retrieves day-by-day usage history for one specific app over the last N days |
 | `PATCH` | `/api/v1/apps/:childId/block` | `childId` (Path), Body: `{ packageName, isBlocked }` | Remotely blocks or unblocks an app on the child's phone |
 
 ---
@@ -138,6 +139,34 @@ All parent endpoints require an `Authorization: Bearer <parent_jwt>` header.
 }
 ```
 
+#### 3. `GET /api/v1/apps/:childId/usage/history?packageName=com.zhiliaoapp.musically&days=7`
+```json
+{
+  "meta": { "status": 200, "message": "App usage history retrieved successfully." },
+  "data": {
+    "childId": "c8d2e3f4-5678-4321-9876-abcdef012345",
+    "packageName": "com.zhiliaoapp.musically",
+    "appName": "TikTok",
+    "days": 7,
+    "startDate": "2026-10-29",
+    "endDate": "2026-11-04",
+    "totalUsageSeconds": 16200,
+    "totalUsageMinutes": 270,
+    "history": [
+      { "date": "2026-10-29", "usageSeconds": 1800, "usageMinutes": 30, "launchCount": 4 },
+      { "date": "2026-10-30", "usageSeconds": 3600, "usageMinutes": 60, "launchCount": 9 },
+      { "date": "2026-10-31", "usageSeconds": 0,    "usageMinutes": 0,  "launchCount": 0 },
+      { "date": "2026-11-01", "usageSeconds": 2700, "usageMinutes": 45, "launchCount": 6 },
+      { "date": "2026-11-02", "usageSeconds": 1200, "usageMinutes": 20, "launchCount": 3 },
+      { "date": "2026-11-03", "usageSeconds": 4500, "usageMinutes": 75, "launchCount": 11 },
+      { "date": "2026-11-04", "usageSeconds": 2400, "usageMinutes": 40, "launchCount": 8 }
+    ],
+    "message": "App usage history retrieved successfully."
+  }
+}
+```
+Days with no recorded usage are zero-filled rather than omitted, so the array always has exactly `days` entries in chronological order — convenient for charting directly.
+
 ---
 
 ## 3. Real-Time Socket.IO Events
@@ -207,6 +236,26 @@ export interface AppUsageUpdatedEvent {
   totalUsageMinutes: number;
   appsCount: number;
   timestamp: string;
+}
+
+export interface AppUsageHistoryDay {
+  date: string;
+  usageSeconds: number;
+  usageMinutes: number;
+  launchCount: number;
+}
+
+export interface AppUsageHistoryData {
+  childId: string;
+  packageName: string;
+  appName: string;
+  days: number;
+  startDate: string;
+  endDate: string;
+  totalUsageSeconds: number;
+  totalUsageMinutes: number;
+  history: AppUsageHistoryDay[];
+  message: string;
 }
 ```
 
@@ -371,7 +420,62 @@ export const useChildAppUsage = (childId: string, initialDate?: string) => {
 
 ---
 
-### 5.2 Component: Currently Active App Card (`components/apps/CurrentlyOpenAppCard.tsx`)
+### 5.2 Custom Hook: `useAppUsageHistory` (`hooks/useAppUsageHistory.ts`)
+
+Fetches the last N days (default 7) of usage history for one specific app — e.g. for a per-app trend chart on an app's detail screen.
+
+```typescript
+"use client";
+
+import { useEffect, useState, useCallback } from "react";
+import { AppUsageHistoryData } from "@/types/appUsage";
+
+export const useAppUsageHistory = (
+  childId: string,
+  packageName: string | null,
+  days: number = 7
+) => {
+  const [data, setData] = useState<AppUsageHistoryData | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchHistory = useCallback(async () => {
+    if (!packageName) return;
+    setIsLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(
+        `/api/v1/apps/${childId}/usage/history?packageName=${encodeURIComponent(
+          packageName
+        )}&days=${days}`,
+        { headers: { "Content-Type": "application/json" } }
+      );
+      const json = await res.json();
+      if (res.ok) {
+        setData(json.data);
+      } else {
+        setError(json.message || "Failed to load app usage history.");
+      }
+    } catch (err: any) {
+      setError(err.message || "Network error loading app usage history.");
+    } finally {
+      setIsLoading(false);
+    }
+  }, [childId, packageName, days]);
+
+  useEffect(() => {
+    fetchHistory();
+  }, [fetchHistory]);
+
+  return { data, isLoading, error, refetch: fetchHistory };
+};
+```
+
+Usage: tapping an app row in `AppUsageList` (§5.3) can open a detail panel calling `useAppUsageHistory(childId, selectedApp.packageName, 7)` and plotting `data.history` (one zero-filled entry per day, chronological) as a 7-day bar/line chart.
+
+---
+
+### 5.3 Component: Currently Active App Card (`components/apps/CurrentlyOpenAppCard.tsx`)
 
 Displays an animated live radar card indicating which app is running right now.
 
@@ -465,7 +569,7 @@ export const CurrentlyOpenAppCard: React.FC<Props> = ({ app, childName }) => {
 
 ---
 
-### 5.3 Component: App Usage List & Analytics (`components/apps/AppUsageList.tsx`)
+### 5.4 Component: App Usage List & Analytics (`components/apps/AppUsageList.tsx`)
 
 Displays the full ranking of apps used, cumulative screen time, and block action toggles.
 
@@ -601,7 +705,7 @@ export const AppUsageList: React.FC<Props> = ({ apps, totalMinutes, onToggleBloc
 
 ---
 
-### 5.4 Full Page Implementation (`app/(dashboard)/children/[childId]/apps/page.tsx`)
+### 5.5 Full Page Implementation (`app/(dashboard)/children/[childId]/apps/page.tsx`)
 
 ```tsx
 "use client";

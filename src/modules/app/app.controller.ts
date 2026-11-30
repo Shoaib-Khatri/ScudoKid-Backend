@@ -114,6 +114,19 @@ export const getChildAppUsageHandler = asyncHandler(
   },
 );
 
+// Parent retrieves day-by-day usage history for a single app (parent JWT)
+export const getChildAppUsageHistoryHandler = asyncHandler(
+  async (req: Request, res: Response): Promise<void> => {
+    const parentId = req.user!.id;
+    const { childId } = req.params;
+    const { packageName, days } = req.query;
+
+    const result = await AppService.getChildAppUsageHistory(parentId, childId, packageName, days);
+
+    respond(res, result, 200);
+  },
+);
+
 // Parent checks which app is currently open on child's device (parent JWT)
 export const getCurrentOpenAppHandler = asyncHandler(
   async (req: Request, res: Response): Promise<void> => {

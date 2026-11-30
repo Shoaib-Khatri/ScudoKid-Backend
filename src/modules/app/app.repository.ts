@@ -1,3 +1,4 @@
+import { Op } from "sequelize";
 import { InstalledApp, InstalledAppInstance } from "../../models/InstalledApp";
 import { AppDailyUsage, AppDailyUsageInstance } from "../../models/AppDailyUsage";
 import { Child } from "../../models/Child";
@@ -8,6 +9,7 @@ import {
   ISingleAppUsageRecord,
   IAppUsageItem,
   IChildAppUsageResponse,
+  IAppUsageHistoryResponse,
 } from "../../interfaces/app.interface";
 import { hasAppIcon, getAppIconUrl } from "../../helpers/iconStorage";
 
@@ -450,25 +452,30 @@ export const setForegroundApp = async (
 };
 
 /**
- * Persists cumulative app usage stats reported by child device for a given day.
+ * Persists cumulative app usage stats reported by child device. Each app item
+ * may carry its own `date` (allowing a single request to backfill several
+ * days of history for one or more apps); items without their own date fall
+ * back to the request-level `date`, or today.
  */
 export const recordAppUsage = async (
   childId: string,
-  date: string,
+  date: string | undefined,
   apps: ISingleAppUsageRecord[],
 ): Promise<IChildAppUsageResponse> => {
-  const targetDate = date || getTodayDateString();
+  const today = getTodayDateString();
+  const defaultDate = date || today;
   const now = new Date();
 
-  // 1. Process and upsert each app's usage
+  // 1. Process and upsert each app's usage against its own resolved date
   for (const item of apps) {
     if (!item.packageName || typeof item.usageSeconds !== "number") continue;
     const pkg = item.packageName.trim();
+    const itemDate = item.date || defaultDate;
     const usageSec = Math.max(0, Math.floor(item.usageSeconds));
     const launchCount = typeof item.launchCount === "number" ? Math.max(0, item.launchCount) : undefined;
 
     const existingUsage = await AppDailyUsage.findOne({
-      where: { childId, date: targetDate, packageName: pkg },
+      where: { childId, date: itemDate, packageName: pkg },
     });
 
     if (existingUsage) {
@@ -485,15 +492,15 @@ export const recordAppUsage = async (
         childId,
         packageName: pkg,
         appName: item.appName || pkg,
-        date: targetDate,
+        date: itemDate,
         usageSeconds: usageSec,
         launchCount: launchCount ?? 1,
         isCurrentlyOpen: false,
       });
     }
 
-    // Also update InstalledApp for today
-    if (targetDate === getTodayDateString()) {
+    // Also update InstalledApp's rolling counter when reporting today's usage
+    if (itemDate === today) {
       await InstalledApp.update(
         {
           dailyUsageSeconds: usageSec,
@@ -504,8 +511,71 @@ export const recordAppUsage = async (
     }
   }
 
-  // 2. Return the consolidated daily app usage
-  return getDailyAppUsage(childId, targetDate);
+  // 2. Return the consolidated daily app usage for the request's primary date
+  return getDailyAppUsage(childId, defaultDate);
+};
+
+/**
+ * Retrieves day-by-day usage history for a single app over the last `days`
+ * days (inclusive of today), for the parent-facing per-app history view.
+ */
+export const getAppUsageHistoryForPackage = async (
+  childId: string,
+  packageName: string,
+  days: number,
+): Promise<IAppUsageHistoryResponse> => {
+  const end = new Date();
+  const start = new Date();
+  start.setDate(end.getDate() - (days - 1));
+
+  const startDate = start.toISOString().slice(0, 10);
+  const endDate = end.toISOString().slice(0, 10);
+
+  const records = await AppDailyUsage.findAll({
+    where: {
+      childId,
+      packageName,
+      date: { [Op.between]: [startDate, endDate] },
+    },
+    order: [["date", "ASC"]],
+  });
+
+  const byDate = new Map(records.map((r) => [r.date, r]));
+
+  const history = [];
+  let totalUsageSeconds = 0;
+  for (let i = 0; i < days; i += 1) {
+    const d = new Date(start);
+    d.setDate(start.getDate() + i);
+    const dateStr = d.toISOString().slice(0, 10);
+    const record = byDate.get(dateStr);
+    const usageSeconds = record?.usageSeconds ?? 0;
+    totalUsageSeconds += usageSeconds;
+    history.push({
+      date: dateStr,
+      usageSeconds,
+      usageMinutes: Math.round(usageSeconds / 60),
+      launchCount: record?.launchCount ?? 0,
+    });
+  }
+
+  const appName = records.find((r) => r.appName)?.appName || packageName;
+
+  return {
+    childId,
+    packageName,
+    appName,
+    days,
+    startDate,
+    endDate,
+    totalUsageSeconds,
+    totalUsageMinutes: Math.round(totalUsageSeconds / 60),
+    history,
+    message:
+      totalUsageSeconds > 0
+        ? "App usage history retrieved successfully."
+        : "No app usage recorded for this app in the selected period.",
+  };
 };
 
 /**
@@ -683,6 +753,7 @@ export const AppRepository = {
   setForegroundApp,
   recordAppUsage,
   getDailyAppUsage,
+  getAppUsageHistoryForPackage,
   getCurrentlyOpenApp,
 };
 

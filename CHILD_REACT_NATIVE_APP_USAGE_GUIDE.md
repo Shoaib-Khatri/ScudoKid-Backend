@@ -52,7 +52,7 @@ All socket emissions require the authenticated child socket (`auth: { token: "Be
 | Socket Event | Purpose | Payload |
 | :--- | :--- | :--- |
 | `device:app_foreground_changed` | Emitted immediately when child opens, switches, or closes an app | `{ packageName: string \| null, appName?: string, category?: string, openedAt?: string, isClosed?: boolean }` |
-| `device:app_usage_synced` | Periodic sync of today's screen time per app | `{ date?: "YYYY-MM-DD", apps: [{ packageName, appName, usageSeconds, launchCount }] }` |
+| `device:app_usage_synced` | Periodic sync of today's screen time per app | `{ date?: "YYYY-MM-DD", apps: [{ packageName, appName, usageSeconds, launchCount, date? }] }` |
 
 ### 2.2 REST Endpoints (Child JWT Required)
 
@@ -60,6 +60,22 @@ All socket emissions require the authenticated child socket (`auth: { token: "Be
 | :--- | :--- | :--- | :--- |
 | `/api/v1/apps/foreground` | `POST` | `{ "packageName": "com.instagram.android", "appName": "Instagram", "category": "Social", "isClosed": false }` | Fallback HTTP endpoint for reporting active foreground app |
 | `/api/v1/apps/usage` | `POST` | `{ "date": "2026-11-04", "apps": [{ "packageName": "com.instagram.android", "usageSeconds": 1800, "launchCount": 5 }] }` | Fallback HTTP endpoint for daily usage telemetry |
+
+#### Per-App `date` Override & Backfilling History
+
+Each entry in `apps[]` may carry its **own** `date` (`YYYY-MM-DD`), which takes priority over the request-level `date` (which itself falls back to "today" on the server). This lets the child app report usage for more than one calendar day in a single request — for example, backfilling the last 7 days of a specific app's `UsageStatsManager` data the first time usage permission is granted, or catching up after being offline for several days:
+
+```json
+{
+  "apps": [
+    { "packageName": "com.instagram.android", "usageSeconds": 1800, "launchCount": 5, "date": "2026-11-04" },
+    { "packageName": "com.instagram.android", "usageSeconds": 2100, "launchCount": 7, "date": "2026-11-03" },
+    { "packageName": "com.instagram.android", "usageSeconds": 900,  "launchCount": 2, "date": "2026-11-02" }
+  ]
+}
+```
+
+`Android.UsageStatsManager.INTERVAL_DAILY` buckets (via `queryUsageStats`) map directly to one entry per app per day, so the native module in §4.1 can be extended to iterate the last 7 daily buckets and emit one item per (app, day) pair instead of only "since midnight today".
 
 ---
 
