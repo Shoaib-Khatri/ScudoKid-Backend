@@ -9,8 +9,8 @@ import { csrfOpenToken } from "../../middleware/csrf.middleware";
 
 const router = Router();
 
-router.post("/initiate", csrfOpenToken, initiatePairingHandler);
-router.post("/confirm", csrfOpenToken, confirmPairingHandler);
+router.post("/initiate", initiatePairingHandler);
+router.post("/confirm", confirmPairingHandler);
 router.post(
   "/child/:childId/unpair",
   authMiddleware,

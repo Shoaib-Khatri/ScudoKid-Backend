@@ -33,6 +33,10 @@ export const ensureSchemaIntegrity = async (): Promise<void> => {
     `ALTER TABLE "installed_apps" ADD COLUMN IF NOT EXISTS "icon" VARCHAR(255);`,
     `ALTER TABLE "installed_apps" ADD COLUMN IF NOT EXISTS "iconPath" VARCHAR(255);`,
     `ALTER TABLE "installed_apps" ADD COLUMN IF NOT EXISTS "isBlocked" BOOLEAN NOT NULL DEFAULT false;`,
+    `ALTER TABLE "installed_apps" ADD COLUMN IF NOT EXISTS "isCurrentlyOpen" BOOLEAN NOT NULL DEFAULT false;`,
+    `ALTER TABLE "installed_apps" ADD COLUMN IF NOT EXISTS "lastUsedAt" TIMESTAMP WITH TIME ZONE;`,
+    `ALTER TABLE "installed_apps" ADD COLUMN IF NOT EXISTS "dailyUsageSeconds" INTEGER NOT NULL DEFAULT 0;`,
+    `ALTER TABLE "installed_apps" ADD COLUMN IF NOT EXISTS "lastSeenAt" TIMESTAMP WITH TIME ZONE DEFAULT NOW();`,
     `ALTER TABLE "installed_apps" ADD COLUMN IF NOT EXISTS "blockedAt" TIMESTAMP WITH TIME ZONE;`,
     `ALTER TABLE "installed_apps" ADD COLUMN IF NOT EXISTS "uninstalledAt" TIMESTAMP WITH TIME ZONE;`,
     `ALTER TABLE "installed_apps" ADD COLUMN IF NOT EXISTS "category" VARCHAR(100);`,
@@ -40,6 +44,13 @@ export const ensureSchemaIntegrity = async (): Promise<void> => {
     `ALTER TABLE "installed_apps" ADD COLUMN IF NOT EXISTS "riskScore" INTEGER NOT NULL DEFAULT 0;`,
     `ALTER TABLE "installed_apps" ADD COLUMN IF NOT EXISTS "riskReasons" JSONB;`,
     `ALTER TABLE "installed_apps" ADD COLUMN IF NOT EXISTS "lastSyncedAt" TIMESTAMP WITH TIME ZONE;`,
+
+    // app_daily_usages table
+    `ALTER TABLE "app_daily_usages" ADD COLUMN IF NOT EXISTS "isCurrentlyOpen" BOOLEAN NOT NULL DEFAULT false;`,
+    `ALTER TABLE "app_daily_usages" ADD COLUMN IF NOT EXISTS "lastOpenedAt" TIMESTAMP WITH TIME ZONE;`,
+    `ALTER TABLE "app_daily_usages" ADD COLUMN IF NOT EXISTS "lastClosedAt" TIMESTAMP WITH TIME ZONE;`,
+    `ALTER TABLE "app_daily_usages" ADD COLUMN IF NOT EXISTS "usageSeconds" INTEGER NOT NULL DEFAULT 0;`,
+    `ALTER TABLE "app_daily_usages" ADD COLUMN IF NOT EXISTS "launchCount" INTEGER NOT NULL DEFAULT 0;`,
   ];
 
   let appliedCount = 0;

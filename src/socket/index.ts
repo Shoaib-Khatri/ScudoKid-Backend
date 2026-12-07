@@ -50,15 +50,21 @@ const startPeriodicRevalidation = (server: SocketServer): NodeJS.Timeout => {
  */
 export const initSocket = (httpServer: HttpServer): SocketServer => {
   // Parse allowed origins from FRONTEND_URL, ADMIN_FRONTEND_URL, or ALLOWED_ORIGINS
+  const normalizeOrigin = (origin: string): string => origin.trim().replace(/\/+$/, "");
   const configuredOrigins = [
     process.env.FRONTEND_URL,
     process.env.ADMIN_FRONTEND_URL,
     ...(process.env.ALLOWED_ORIGINS
       ? process.env.ALLOWED_ORIGINS.split(",").map((o) => o.trim())
       : []),
-  ].filter(Boolean) as string[];
+  ]
+    .filter((o): o is string => Boolean(o))
+    .map(normalizeOrigin);
 
   const hasWildcard = configuredOrigins.includes("*") || configuredOrigins.length === 0;
+  const allowedSocketOrigins = Array.from(
+    new Set([...configuredOrigins, "https://scudokid-backend.fly.dev"]),
+  );
 
   if (hasWildcard) {
     logger.warn("[Socket] Specific FRONTEND_URL not set — allowing all origins for sockets.");
@@ -66,7 +72,7 @@ export const initSocket = (httpServer: HttpServer): SocketServer => {
 
   io = new SocketServer(httpServer, {
     cors: {
-      origin: hasWildcard ? "*" : configuredOrigins,
+      origin: hasWildcard ? "*" : allowedSocketOrigins,
       methods: ["GET", "POST"],
       credentials: !hasWildcard,
     },

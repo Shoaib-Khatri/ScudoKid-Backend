@@ -13,9 +13,14 @@ const CORS_ALLOWED_HEADERS = [
   "x-csrf-token",
 ];
 
+const normalizeOrigin = (origin: string): string => origin.trim().replace(/\/+$/, "");
+
+const DEFAULT_ALLOWED_ORIGINS = ["https://scudokid-backend.fly.dev"];
+
 const parseAllowedOrigins = (raw: string): string[] => {
   const trimmed = raw.trim();
-  return trimmed ? trimmed.split(",").map((origin) => origin.trim()) : ["*"];
+  const parsed = trimmed ? trimmed.split(",").map(normalizeOrigin).filter(Boolean) : ["*"];
+  return Array.from(new Set([...parsed, ...DEFAULT_ALLOWED_ORIGINS]));
 };
 
 const allowedOrigins = parseAllowedOrigins(process.env.ALLOWED_ORIGINS ?? "*");
@@ -24,13 +29,14 @@ const isOriginAllowed = (origin?: string): boolean => {
   if (!origin) return true;
   // Browser sends literal string "null" for file:// local file requests
   if (origin === "null") return true;
+  const normalizedOrigin = normalizeOrigin(origin);
   // In development, permit localhost and 127.0.0.1 on any port
   if (process.env.NODE_ENV !== "production") {
-    if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+    if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(normalizedOrigin)) {
       return true;
     }
   }
-  return allowedOrigins.includes("*") || allowedOrigins.includes(origin);
+  return allowedOrigins.includes("*") || allowedOrigins.includes(normalizedOrigin);
 };
 
 const helmetOptions: HelmetOptions = {
